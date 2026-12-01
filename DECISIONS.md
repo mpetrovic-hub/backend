@@ -231,3 +231,109 @@ Erstfassung: 21.09.2026, aus der gemeinsamen Planung von #122/#126 und der ansch
 **Neu bewerten, wenn:** solche Ausnahmefälle häufig auftreten oder die manuelle Klärung den Betrieb unverhältnismäßig lange aufhält.
 
 **Quelle:** [Abgenommene Fehlerbehandlung in #157](https://github.com/mpetrovic-hub/backend/issues/157#issuecomment-6773358981).
+
+## D-016 — Maßgebliche Fassung einer SMS-Zuweisung
+
+**Bezug** #74 und #177 · **Status** gültig · **Beschlossen am** 23.11.2026
+
+**Entscheidung**
+
+Für die SMS-Zuordnung und die Variantenstatistik identifiziert die ursprüngliche `id` dieselbe Zuweisung über alle Speicherorte. Solange ihre Zeile in `wp_kiwi_sms_body_variant_assignments` vorhanden ist, gilt der aktuelle MySQL-Stand. Nach der Löschung gilt die neueste verifizierte SQLite-Fassung derselben `id`. Im Zähler `assignments` zählt jede `id` einmal. Ausgangspunkt für die belegbare Historie ist der MySQL-Bestand vor dem ersten produktiven Retention-Lauf, soweit er belegbar ist.
+
+**Warum**
+
+Beim Wechsel ins Archiv können mehrere Fassungen derselben Zuweisung vorliegen. Neue Ereignisse können den MySQL-Stand nach der ersten Kopie verändern. Die Regel legt fest, welche Variantengruppe und welche Ereignismarker für diese `id` zählen. Beim Engagement-Cleanup verwenden wir bereits dieselbe Auswahlregel pro Original-ID. [Bestehende Versionsauswahl im Retention-Runbook](docs/operations/retention-runbook.md#engagement-retention-and-external-read-index-preparation)
+
+**Alternative**
+
+Abweichungen zwischen MySQL und Archiv jeweils manuell klären.
+
+**Akzeptierte Folge und Grenze**
+
+Eine abweichende Kopie in der Archiv-Zieldatei wird mit dem aktuellen MySQL-Stand und einem dazu passenden Beleg ersetzt. Ältere Fassungen dokumentieren ihren damaligen Stand. Fehlt für eine erwartete `id` eine belegbare Fassung und bleibt damit der Sollwert unklar, bleibt die betroffene Löschung gesperrt.
+
+**Neu bewerten, wenn** die ursprüngliche `id` oder die maßgebliche Fassung über MySQL und Archiv grundsätzlich nicht mehr verlässlich bestimmt werden kann.
+
+Der Beschluss steht in #177. #183 konkretisiert die Auswahl der Fassung und den Nachweis des Ausgangsbestands. [Beschluss #177](https://github.com/mpetrovic-hub/backend/issues/177#issuecomment-7106213131) · [Fassungen in #183](https://github.com/mpetrovic-hub/backend/issues/183#id-03-original-id-und-fassungen) · [Ausgangsbestand in #183](https://github.com/mpetrovic-hub/backend/issues/183#id-04-ausgangsbestand-und-nachweis-der-historie)
+
+## D-017 — Nachzählung, Toleranz und manuelle Reparatur der SMS-Variantenstatistik
+
+**Bezug** #74, #178, #180 (Q27) und #181 · **Status** gültig · **Stand** 26.11.2026
+
+**Entscheidung**
+
+Der Cleanup vergleicht die sieben Zähler in `wp_kiwi_sms_body_variant_summary` je betroffener Variantengruppe mit der belegten Historie nach D-016. Als konfigurierbare Standardgrenzen gelten **2 % des Sollwerts oder 2 Zählungen**. Je Zähler gilt der größere Wert einschließlich der Grenze, in beide Richtungen und ohne Aufrunden. Das gilt auch bei einem belegten Sollwert von null. [Statistikbeschluss #178](https://github.com/mpetrovic-hub/backend/issues/178#issuecomment-7106869107)
+
+Im Echtlauf darf der Cleanup einen zu niedrigen Zähler auf den eindeutig belegten Sollwert setzen. Beim Schreiben müssen der vollständige Gruppenschlüssel und der unmittelbar zuvor gelesene Istwert noch übereinstimmen. Anschließend liest der Cleanup Soll und Ist erneut, auch nach einem ausgelassenen oder gescheiterten Versuch. [Bestätigte Korrekturregel Q27](https://github.com/mpetrovic-hub/backend/issues/180#issuecomment-7161208182)
+
+**Warum**
+
+Die Bedingung beim Schreiben schützt bereits gespeicherte Zählererhöhungen. Die Nachzählung bleibt im laufenden Betrieb möglich. Kleine, belegbare Restabweichungen kann der Cleanup im regulären Ablauf behandeln. Das konkretisiert für die SMS-Retention den Vorrang des User-Flows aus D-001. [D-001](#d-001--user-flow-und-sales-vor-perfekter-abgeleiteter-statistik)
+
+**Alternative**
+
+Automatische Korrekturen bei möglichen Parallelbuchungen auslassen und fortbestehende Sperren manuell klären.
+
+**Akzeptierte Folge und Grenze**
+
+Ein verspätetes `+1` für ein bereits im Soll enthaltenes Ereignis kann den korrigierten Zähler über den Sollwert heben. Wird beispielsweise von 97 auf 100 korrigiert, kann ein solcher Beitrag danach zu 101 führen. Dieses Restrisiko ist akzeptiert. Maßgeblich ist der erneut gelesene Befund. Jede Löschung erfordert zusätzlich den exakten Archivnachweis für ihre Original-ID und die übrigen Schutzprüfungen. [Restrisiko aus Q27](https://github.com/mpetrovic-hub/backend/issues/180#issuecomment-7161208182)
+
+Fehlen erforderliche Belege oder liegt die Abweichung außerhalb der Toleranz, bleibt die betroffene Gruppe gesperrt. Ist bei einem eindeutig zugeordneten bestätigten Sale allein der Zeitpunkt im Verhältnis zur vollständigen Archivierung unklar, prüft der Cleanup `conv` gegen **jeden belegbar möglichen Sollwert** und setzt die automatische Korrektur dieses Zählers aus. [Sonderregel Q19](https://github.com/mpetrovic-hub/backend/issues/179#issuecomment-7157967004)
+
+Bei einer fortbestehenden Sperre kann der Betreiber die Gruppe bei Bedarf manuell nach dem in #182 erprobten Verfahren korrigieren lassen. Dafür braucht es eine belegbare Vorschau, die ausdrückliche Freigabe und einen anschließenden Abgleich mit den Originaldaten. [Manueller Ausnahmefall #181](https://github.com/mpetrovic-hub/backend/issues/181#issuecomment-7163589340) · [Erprobtes Verfahren #182](https://github.com/mpetrovic-hub/backend/issues/182#issuecomment-7104473179)
+
+**Neu bewerten, wenn** verspätete Zählererhöhungen wiederholt die Toleranz überschreiten oder manuelle Reparaturen regelmäßig nötig werden.
+
+## D-018 — Späte SMS und bestätigte Sales nach der Archivierung
+
+**Bezug** #74, #179 und ID-13a in #183 · **Status** gültig · **Stand** 27.11.2026
+
+**Entscheidung**
+
+Für eine gültige Eingangs-SMS sucht der NTH-One-off-Ablauf den vollständigen `visible_token` zuerst in `wp_kiwi_sms_body_variant_assignments`. Ein eindeutiger MySQL-Treffer beendet die Suche. Erst nach einer erfolgreichen Suche ohne Treffer folgt das verifizierte SQLite-Archiv, ohne zusätzliche Altersgrenze. Bei fehlendem oder mehrdeutigem Treffer sowie bei einem Lesefehler greift der bestehende NTH-Ausweichweg. [Beschluss #179](https://github.com/mpetrovic-hub/backend/issues/179#issuecomment-7158513066)
+
+Für `wp_kiwi_sms_body_variant_summary.conv` zählt die belegte Kette vom bestätigten Sale über den NTH-Vorgang und die eingegangene SMS zur Original-ID. Solange die Originalzeile in MySQL liegt, zählt der erste belegte Sale je Zuweisung über `conv_recorded_at`. Sobald ihre SQLite-Fassung verifiziert und die MySQL-Zeile gelöscht ist, zählt jeder eindeutig zugeordnete bestätigte Sale beim erfolgreichen Erstinsert in `wp_kiwi_sales`. Die `sale_reference` identifiziert Wiederholungen desselben Sales. [Zählregel für aktive und archivierte Zuweisungen](https://github.com/mpetrovic-hub/backend/issues/179#issuecomment-7128671933) · [Beschluss zum Erstinsert](https://github.com/mpetrovic-hub/backend/issues/179#issuecomment-7134065626)
+
+**Warum**
+
+Eine belegte Eingangs-SMS führte rund 102 Tage nach Anlage ihrer Zuweisung noch zu einem bestätigten Sale. Die Archivsuche erhält diesen gültigen Verkaufsweg. Der Erstinsert liefert die vorhandene technische Grenze, an der der Cleanup und die laufende Verbuchung wiederholte Meldungen demselben Sale zuordnen können. [Produktionsbefund zu Q7](https://github.com/mpetrovic-hub/backend/issues/179#issuecomment-7107884725)
+
+**Alternativen**
+
+Bei einem MySQL-Treffer zusätzlich das Archiv nach derselben Kennung durchsuchen oder späte Variantenbeiträge in einer eigenen Tabelle erfassen. [Entscheidung zur Code-Wiederverwendung](https://github.com/mpetrovic-hub/backend/issues/183#id-13a-akzeptierte-code-wiederverwendung) · [Entscheidung zum direkten Zählweg](https://github.com/mpetrovic-hub/backend/issues/179#issuecomment-7130748047)
+
+**Akzeptierte Folge und Grenze**
+
+Erhält nach vollständiger Archivierung eine neue MySQL-Zuweisung dieselbe `transaction_id` oder denselben `visible_token`, gilt der eindeutige MySQL-Treffer. Eine dadurch mögliche Fehlzuordnung oder Unterzählung in der Variantenstatistik ist akzeptiert. Scheitert der Statistikschritt nach dem Speichern eines Sales, bleibt der bestätigte Sale gültig und die mögliche Unterzählung ist akzeptiert. [Akzeptierte Code-Wiederverwendung](https://github.com/mpetrovic-hub/backend/issues/183#id-13a-akzeptierte-code-wiederverwendung) · [Beschluss zum Statistikfehler](https://github.com/mpetrovic-hub/backend/issues/179#issuecomment-7134065626)
+
+CTA1 und Handoff zählen in der Variantenstatistik bis zur Löschung der Originalzeile aus MySQL. Die allgemeine Erfassung folgt ihren bestehenden Wegen. Für die spätere Sollprüfung von `conv` zählt der nachgewiesene Übergang zur vollständigen Archivierung der konkreten Original-ID. Bei allein unklarer zeitlicher Einordnung gilt die Sonderregel aus D-017. [CTA1 und Handoff nach der Archivierung](https://github.com/mpetrovic-hub/backend/issues/179#issuecomment-7134315923) · [Zeitnachweis für den Sollwert](https://github.com/mpetrovic-hub/backend/issues/183#id-18-sollwert-für-conv-und-zeitnachweis)
+
+**Neu bewerten, wenn** die Aufbewahrungsfrist verkürzt wird oder dieselben Kennungen wesentlich häufiger wiederverwendet werden.
+
+## D-019 — Löschfreigabe und Reichweite der Sperre beim SMS-Cleanup
+
+**Bezug** #74, #180 und ID-09 in #183 · **Status** gültig · **Stand** 27.11.2026
+
+**Entscheidung**
+
+Vor der Freischaltung der Echtläufe erfolgt der Dry-run. Im Echtlauf speichert der Cleanup je Variantengruppe den Vorher-Befund, das Ergebnis des Korrekturversuchs und den erneuten Prüfbefund in `wp_kiwi_retention_cleanup_runs.gate_results_json`. Das erste SQLite-Archivpaket einer Gruppe darf er erst schreiben, wenn dort ihr bestandener abschließender Befund steht. Für jede Löschung aus `wp_kiwi_sms_body_variant_assignments` braucht er zusätzlich die verifizierte Archivkopie des aktuellen Zeilenstands, den exakten Beleg der Original-ID und die Freigabe durch den Archivschutz. [Einführung und Stoppregeln #180](https://github.com/mpetrovic-hub/backend/issues/180#issuecomment-7163005332) · [Gespeicherter Befund Q29](https://github.com/mpetrovic-hub/backend/issues/180#issuecomment-7161723450)
+
+**Warum**
+
+Der gespeicherte Befund macht nachvollziehbar, warum die Gruppe archiviert werden durfte. Der Einzelzeilenbeleg schützt die konkrete Originalzeile, auch wenn sie sich seit der ersten Kopie verändert hat. Bei einem Fehler in einer einzelnen Gruppe können Gruppen mit gültiger Freigabe weiterlaufen.
+
+**Alternative**
+
+Den gesamten SMS-Cleanup bei jedem Statistikfehler anhalten.
+
+**Akzeptierte Folge und Grenze**
+
+- **Variantengruppe.** Ein auf die Gruppe begrenzter Statistikfehler sperrt ihre Zuweisungen. Andere Gruppen können mit bestandener eigener Prüfung und gültigem Archivschutz weiterlaufen. [Gruppensperre Q24](https://github.com/mpetrovic-hub/backend/issues/180#issuecomment-7160393764)
+- **Archivdatei.** Eine Sperre gilt für alle Schritte, die auf die betroffene SQLite-Datei angewiesen sind. [Archivschutz je Datei](https://github.com/mpetrovic-hub/backend/issues/180#issuecomment-7160393764)
+- **Gesamter laufender SMS-Cleanup.** Lässt sich ein erforderlicher Befund in `gate_results_json` weder verlässlich speichern noch durch erneutes Lesen bestätigen, stoppt der laufende SMS-Cleanup Archivierungen und MySQL-Löschungen für alle Gruppen. [Stoppregel Q31](https://github.com/mpetrovic-hub/backend/issues/180#issuecomment-7161949789)
+
+Beim Fortsetzen desselben Laufs kann der Cleanup einen gespeicherten bestandenen Befund bei gleichem Löschumfang und gültiger Prüfgrundlage wiederverwenden. Geänderte Originalzeilen brauchen einen Beleg für ihren aktuellen Stand. Eine externe Wiederherstellung oder Veröffentlichung von Archivdateien mit SMS-Historie verwendet dieselbe Quellsperre `sms_body_variant_assignments` wie der Cleanup. Bei geänderter Archivgrundlage prüft der Cleanup die betroffenen Gruppenbefunde erneut. [Fortsetzung Q23](https://github.com/mpetrovic-hub/backend/issues/180#issuecomment-7158796162) · [Freigabe zur Quellsperre bei Archivveröffentlichungen](https://github.com/mpetrovic-hub/backend/issues/187#issuecomment-7219523701)
+
+Scheitert allein die Meldung in `wp_kiwi_operational_events`, bleibt die gespeicherte Gruppensperre wirksam. Der nächste reguläre Lauf prüft die Gruppe mit Löschkandidaten erneut und versucht die Meldung bei fortbestehender Sperre wieder. Ein gespeicherter bestandener Befund derselben Gruppe löst ihre Meldung auf. [Erneute Prüfung Q26](https://github.com/mpetrovic-hub/backend/issues/180#issuecomment-7160820566) · [Schreibfehler der Betriebsmeldung Q32](https://github.com/mpetrovic-hub/backend/issues/180#issuecomment-7162012793)
+
+**Neu bewerten, wenn** weitere Prozesse Archivdateien mit SMS-Historie ändern oder sich die Prüfgrundlage eines gespeicherten Befunds im laufenden Betrieb nicht mehr zuverlässig bestätigen lässt.
