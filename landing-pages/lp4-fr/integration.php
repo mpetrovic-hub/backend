@@ -13,6 +13,7 @@ return [
     'keyword' => 'Jplay*',
     'title' => 'LP4 France One-off',
     'active' => true,
+    'favicon' => 'favicons/lp4-fr/favicon-v1.png',
 
     'backend_path' => '/lp/fr/myjoyplay4', // defines the path on which the backend will be available, e.g. /lp/fr/myjoyplay3
     'dedicated_path' => '/',

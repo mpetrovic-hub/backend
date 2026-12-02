@@ -5530,6 +5530,48 @@ kiwi_run_test('Kiwi_Landing_Page_Registry discovers folder landing pages and par
     }
 });
 
+kiwi_run_test('Landing favicon metadata rejects unsafe paths without disabling pages', function (): void {
+    $project_root = kiwi_create_temp_directory('kiwi_lp_favicon');
+
+    try {
+        $cases = [
+            ['favicons/lp5-fr/favicon-v4.png', 'favicons/lp5-fr/favicon-v4.png'],
+            ['  favicons/shared/brand.icon-32.png  ', 'favicons/shared/brand.icon-32.png'],
+            [null, ''], ['', ''], [false, ''], [42, ''], [[], ''],
+            ['https://example.test/favicon.png', ''], ['//example.test/favicon.png', ''],
+            ['/favicons/a.png', ''], ['./favicons/a.png', ''], ['favicon.png', ''],
+            ['favicons/../private.png', ''], ['favicons/./a.png', ''], ['favicons//a.png', ''],
+            ['favicons/%2e%2e/private.png', ''], ['favicons/a.png?version=1', ''],
+            ['favicons/a.png#fragment', ''], ['favicons/a.svg', ''],
+            ['favicons\\a.png', ''], ['favicons/a" onerror="alert.png', ''],
+            ["favicons/a\0b.png", ''], ['data:image/png;base64,AAAA', ''],
+        ];
+
+        foreach ($cases as $index => $case) {
+            kiwi_write_landing_page_fixture($project_root, 'lp' . (100 + $index) . '-fr', [
+                'favicon' => $case[0],
+                'backend_path' => '/lp/fr/favicon-' . $index,
+                'hostnames' => [],
+            ]);
+        }
+
+        $config = new Kiwi_Test_Runtime_Config($project_root . '/landing-pages', true);
+        $pages = $config->get_landing_pages();
+        $router = new Kiwi_Landing_Page_Router($config, new Kiwi_Landing_Page_Session_Repository(), 'https://example.test/plugin/');
+        kiwi_assert_same(count($cases), count($pages), 'Expected optional favicon errors to preserve every landing page, including debug mode.');
+        kiwi_assert_same([], $config->get_landing_page_registry_errors(), 'Expected favicon errors not to become fatal registry errors.');
+
+        foreach ($cases as $index => $case) {
+            $key = 'lp' . (100 + $index) . '-fr';
+            kiwi_assert_same($case[1], $pages[$key]['favicon'], 'Expected normalized favicon for ' . $key);
+            $match = $router->resolve_request('backend.example.test', '/lp/fr/favicon-' . $index);
+            kiwi_assert_same($key, $match['landing_key'] ?? '', 'Expected the page to remain routable for ' . $key);
+        }
+    } finally {
+        kiwi_remove_directory($project_root);
+    }
+});
+
 kiwi_run_test('Kiwi_Landing_Page_Registry enforces required files and reports actionable errors', function (): void {
     $project_root = kiwi_create_temp_directory('kiwi_lp_missing');
 
@@ -6343,6 +6385,64 @@ kiwi_run_test('Kiwi_Landing_Page_Router rewrites local filesystem asset paths to
         $html,
         'Expected local srcset candidates to be rewritten to the configured external asset base URL while preserving non-local candidates.'
     );
+});
+
+kiwi_run_test('Landing favicon renderer uses the media base and preserves all other HTML', function (): void {
+    $router = new Kiwi_Landing_Page_Router(new Kiwi_Test_Config(), new Kiwi_Landing_Page_Session_Repository(), 'https://example.test/plugin/');
+    $apply = new ReflectionMethod(Kiwi_Landing_Page_Router::class, 'apply_filesystem_favicon');
+    $resolve_base = new ReflectionMethod(Kiwi_Landing_Page_Router::class, 'resolve_filesystem_asset_base_url');
+    $html = '<!doctype html><html><head><title>Landing</title><link rel="stylesheet" href="./styles.css"></head><body><img src="./hero.png"><a href="{{KIWI_PRIMARY_CTA_HREF}}">PAY</a></body></html>';
+
+    foreach ([
+        [[], 'https://backend.kiwimobile.de/wp-content/uploads/assets/'],
+        [['asset_base_url' => 'https://assets.example.test/custom&shared/'], 'https://assets.example.test/custom&amp;shared/'],
+    ] as $case) {
+        $page = array_merge($case[0], ['favicon' => 'favicons/lp5-fr/favicon-v4.png']);
+        $base = $resolve_base->invoke($router, $page, 'lp5-fr');
+        $link = '<link rel="icon" type="image/png" href="' . $case[1] . 'favicons/lp5-fr/favicon-v4.png">';
+        $output = $apply->invoke($router, $html, $page, $base);
+        kiwi_assert_contains($link . "\n</head>", $output, 'Expected one escaped favicon link inside the head.');
+        kiwi_assert_same(1, substr_count($output, 'rel="icon"'), 'Expected exactly one generated icon link.');
+        kiwi_assert_same($html, str_replace($link . "\n", '', $output), 'Expected the title, styles, assets, CTA placeholder and body to remain byte-identical.');
+    }
+
+    foreach ([[], ['favicon' => ''], ['favicon' => null]] as $page) {
+        kiwi_assert_same($html, $apply->invoke($router, $html, $page, 'https://assets.example.test/'), 'Expected missing favicon metadata to preserve the original HTML.');
+    }
+    $body_only = '<main>Landing without a head</main>';
+    kiwi_assert_same($body_only, $apply->invoke($router, $body_only, ['favicon' => 'favicons/a.png'], 'https://assets.example.test/'), 'Expected malformed headless HTML to remain nonblocking.');
+});
+
+kiwi_run_test('Landing favicon assignments match all eight approved pages and shared designs', function (): void {
+    $root = dirname(__DIR__);
+    $registry = new Kiwi_Landing_Page_Registry($root . '/landing-pages', $root);
+    $pages = $registry->get_registry();
+    $expected = [
+        'lp2-fr' => 'favicons/lp2-fr/favicon-v1.png',
+        'lp3-fr' => 'favicons/lp2-fr/favicon-v1.png',
+        'lp4-fr' => 'favicons/lp4-fr/favicon-v1.png',
+        'lp4-fr-img-preload-responsive-test' => 'favicons/lp4-fr/favicon-v1.png',
+        'lp5-fr' => 'favicons/lp5-fr/favicon-v4.png',
+        'lp5-fr-v2' => 'favicons/lp5-fr/favicon-v4.png',
+        'lp6-fr' => 'favicons/lp6-fr/favicon-v1.png',
+        'lp6-fr-v2' => 'favicons/lp6-fr/favicon-v1.png',
+    ];
+    $router = new Kiwi_Landing_Page_Router(new Kiwi_Test_Runtime_Config($root . '/landing-pages'), new Kiwi_Landing_Page_Session_Repository(), 'https://example.test/plugin/');
+    $apply = new ReflectionMethod(Kiwi_Landing_Page_Router::class, 'apply_filesystem_favicon');
+
+    kiwi_assert_same([], $registry->get_errors(), 'Expected the actual configured pages to validate.');
+    kiwi_assert_same(count($expected), count($pages), 'Expected all eight actual landing pages.');
+
+    foreach ($expected as $key => $favicon) {
+        kiwi_assert_same($favicon, $pages[$key]['favicon'], 'Expected approved favicon assignment for ' . $key);
+        $html = file_get_contents($pages[$key]['index_path']);
+        $link = '<link rel="icon" type="image/png" href="https://backend.kiwimobile.de/wp-content/uploads/assets/' . $favicon . '">';
+        $output = $apply->invoke($router, $html, $pages[$key], 'https://backend.kiwimobile.de/wp-content/uploads/assets/');
+        kiwi_assert_contains($link, $output, 'Expected the approved favicon URL for ' . $key);
+        kiwi_assert_same($html, str_replace($link . "\n", '', $output), 'Expected all actual page markup to remain unchanged for ' . $key);
+        $match = $router->resolve_request('backend.kiwimobile.de', $pages[$key]['backend_path']);
+        kiwi_assert_same($favicon, $match['landing_page']['favicon'] ?? '', 'Expected backend routing to preserve the favicon for ' . $key);
+    }
 });
 
 kiwi_run_test('Kiwi_Tracking_Capture_Service captures clickid and persists server-side attribution state', function (): void {

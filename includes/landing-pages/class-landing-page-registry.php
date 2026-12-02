@@ -235,6 +235,7 @@ class Kiwi_Landing_Page_Registry
         $normalized['hostnames'] = $this->normalize_hostnames($metadata['hostnames'] ?? []);
         $normalized['backend_path'] = trim((string) ($metadata['backend_path'] ?? ''));
         $normalized['dedicated_path'] = trim((string) ($metadata['dedicated_path'] ?? '/'));
+        $normalized['favicon'] = $this->normalize_favicon_path($metadata['favicon'] ?? null);
 
         $normalized['render_mode'] = 'filesystem';
         $normalized['folder_name'] = $folder_name;
@@ -301,6 +302,27 @@ class Kiwi_Landing_Page_Registry
             'public' => $normalized_public_path,
             'absolute' => $absolute_doc_path,
         ];
+    }
+
+    private function normalize_favicon_path($favicon): string
+    {
+        if (!is_string($favicon)) {
+            return '';
+        }
+
+        $path = trim($favicon);
+
+        if (preg_match('~\Afavicons/[A-Za-z0-9_./-]+\.png\z~', $path) !== 1) {
+            return '';
+        }
+
+        foreach (explode('/', $path) as $segment) {
+            if ($segment === '' || $segment === '.' || $segment === '..') {
+                return '';
+            }
+        }
+
+        return $path;
     }
 
     private function normalize_hostnames($hostnames): array

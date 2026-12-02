@@ -2,6 +2,9 @@
 
 Changes are listed by date (newest first). Only medium-impact or higher updates are included.
 
+2026-12-02:
+- [Landing-page favicons] Add optional validated per-page PNG metadata and a shared renderer icon link using the existing media base. Configure the four approved motifs across eight pages, preserving shared files for related designs and keeping invalid or missing favicon settings nonblocking. Media upload and deployment remain separately authorized. (#191)
+
 2026-11-27:
 - [SMS assignment retention] Add a disabled-by-default 90-day cleanup for SMS variant assignments. Dry-runs measure all seven group counters across MySQL and verified SQLite history. Live runs use the approved conditional correction, store the group finding and verify each original before deletion. Late SMS and confirmed sales retain their original variant association. Blocked groups appear in the retention status. Deployment, the production dry-run and activation follow the separate checklist in #189. (#183–#188)
 
