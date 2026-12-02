@@ -222,6 +222,7 @@ class Kiwi_Landing_Page_Router
         $css_url = $landing_folder_asset_base_url . 'styles.css';
         $html = $this->apply_filesystem_stylesheet($html, $styles_path, $asset_base_url, $css_url);
         $html = $this->replace_local_asset_paths($html, $asset_base_url);
+        $html = $this->apply_filesystem_favicon($html, $landing_page, $asset_base_url);
 
         $html = $this->inject_kpi_tracker_script(
             $html,
@@ -620,6 +621,22 @@ class Kiwi_Landing_Page_Router
         }
 
         return self::DEFAULT_FILESYSTEM_ASSET_BASE_URL;
+    }
+
+    private function apply_filesystem_favicon(string $html, array $landing_page, string $asset_base_url): string
+    {
+        $favicon = $landing_page['favicon'] ?? '';
+
+        if (!is_string($favicon) || $favicon === '') {
+            return $html;
+        }
+
+        $url = htmlspecialchars($this->build_local_asset_url($asset_base_url, $favicon), ENT_QUOTES, 'UTF-8');
+        $link = '<link rel="icon" type="image/png" href="' . $url . '">';
+
+        return preg_replace_callback('/<\/head\s*>/i', static function (array $matches) use ($link): string {
+            return $link . "\n" . $matches[0];
+        }, $html, 1) ?? $html;
     }
 
     private function replace_local_asset_paths(string $html, string $asset_base_url): string

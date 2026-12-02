@@ -13,6 +13,7 @@ return [
     'keyword' => 'Jplay*',
     'title' => 'LP6v2 France One-off',
     'active' => true,
+    'favicon' => 'favicons/lp6-fr/favicon-v1.png',
 
     'backend_path' => '/lp/fr/myjoyplay6v2',
     'dedicated_path' => '/',

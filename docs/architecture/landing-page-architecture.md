@@ -232,6 +232,20 @@ These are not always mandatory, but should be included when known:
 - `title`
 - `active`
 
+### Browser favicon metadata
+
+`favicon` is optional presentation metadata, for example:
+
+```php
+'favicon' => 'favicons/lp5-fr/favicon-v4.png',
+```
+
+It identifies one PNG relative to the existing media asset base (`asset_base_url`, or the default shared uploads folder). Files remain outside landing-page folders. Main pages and variants may point to the same file when they share an approved design.
+
+The registry accepts paths beginning with `favicons/` and ending in `.png`. Path segments use letters, digits, underscores, hyphens and dots; empty segments and `.`/`..` segments are rejected. Absolute URLs, encoded paths, backslashes, queries, fragments and non-string values are not accepted. Valid paths are trimmed; absent, empty or invalid values normalize to an empty string without rejecting an otherwise valid page or adding a registry error.
+
+The shared filesystem renderer inserts one `rel="icon"` link with `type="image/png"` before the closing head tag when the normalized path is nonempty. It uses the existing media URL builder and HTML attribute escaping, and does not change page markup files, styles, CTA, tracking or Aggregator behavior. No image dimensions are hardcoded in the link. Without a closing head tag, the HTML remains unchanged. No server-side file/network/image check runs during rendering; file availability is checked separately before rollout.
+
 ### Validation rules
 
 The loader must fail clearly when:

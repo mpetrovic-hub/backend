@@ -67,6 +67,16 @@ Landing engagement telemetry and KPI details are documented in `landing-funnel-a
 
 For NTH click-to-SMS flows, CTA construction can append the internal `transaction_id` to the SMS body through centralized adapter logic. The FR SMS-body variant experiment can render a stable visible token while keeping the internal `txn_...` correlation id unchanged server-side.
 
+## Favicon files and replacement
+
+Each page can set `favicon` in its `integration.php`, for example `favicons/lp5-fr/favicon-v4.png`. The path is relative to that page's existing media asset base; by default the full URL is `https://backend.kiwimobile.de/wp-content/uploads/assets/favicons/lp5-fr/favicon-v4.png`. The renderer supplies the icon link for both backend-path and configured dedicated-host routes. A shared design uses the same path in each affected page's metadata.
+
+The approved initial PNG package is preserved completely in the [Issue #191 Planner Report](https://github.com/mpetrovic-hub/backend/issues/191#issuecomment-7342970392). Decode its Base64 ZIP block between the `kiwi-favicon-assets` markers, confirm the ZIP SHA-256 recorded there, and verify the included `SHA256SUMS.txt` before using its files. The package includes 16-, 32- and 48-pixel exports; the four main files without a size suffix are 48 × 48 pixels and are the ones referenced by metadata. The extra size variants do not require new renderer configuration.
+
+For a separately authorized rollout, upload the approved main files into the media folder first, retaining the relative `favicons/...` paths. Check the actual URLs return valid PNGs, then deploy the code and metadata through the existing deployment procedure. Verify the page head and actual browser tab on the configured addresses. Merely merging a PR does not authorize or prove this rollout.
+
+To replace a motif, use a new versioned filename and update the main page and every variant sharing that file. Check with a fresh browser context to avoid a cached old icon. A missing, empty or invalid favicon setting omits the generated link and leaves the page routable. A missing remote PNG is handled by the browser; it never creates an extra server-side check or blocks the landing flow. Favicon settings do not alter the gallery preview, global WordPress site icon, or Home-screen icons.
+
 ## Multi-domain exposure via proxy/CNAME
 
 Landing pages can be exposed on multiple public domains without changing core plugin routing or attribution behavior.

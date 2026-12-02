@@ -13,6 +13,7 @@ return [
     'keyword' => 'Jplay*',
     'title' => 'LP4 France One-off Image Preload Responsive Test',
     'active' => true,
+    'favicon' => 'favicons/lp4-fr/favicon-v1.png',
 
     'backend_path' => '/lp/fr/myjoyplay4-img-preload-responsive-test',
     'dedicated_path' => '/',
