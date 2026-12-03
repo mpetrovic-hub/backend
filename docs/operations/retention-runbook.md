@@ -38,6 +38,46 @@ After a real Session run has durably finalized as `skipped` with `error_code=cov
 
 Disabled Retention, lock-active invocations, Dry-Runs, and `landing_handoff_events` do not create this error incident. Handoff's explicit `coverage_gate_required=false` policy cannot synthesize `coverage_gate_failed`.
 
+## Manual Handoff raw-context compaction
+
+The external artifact `tools/database/kiwi-handoff-raw-context-compaction.php` removes only the top-level `ua_client_hints` copy from older Handoff `raw_context`. All seven device columns must prove the same values. `event_value`, unknown outer fields, JSON types and even the retained JSON byte representation remain unchanged. This applies to every Handoff regardless of Aggregator, country or flow. New event collection, Session compaction, retention configuration and existing SQLite archives are unchanged. No scheduler or automatic follow-up packet is installed. (#134)
+
+The calendar window is `archive_cutoff <= created_at < compaction_cutoff`: midnight in the WordPress timezone minus the **actual configured Handoff retention days** (minimum seven), through midnight minus seven days. Thus a Handoff created on 2 December first qualifies on 10 December; a seven-day archive period leaves no compaction window. Archive-due rows remain the responsibility of regular retention, whether or not they were compacted.
+
+Run the artifact explicitly through `--require`, using the actual WordPress path and deployed artifact path:
+
+```bash
+wp --path=/path/to/wordpress \
+  --require=/path/to/kiwi-backend/tools/database/kiwi-handoff-raw-context-compaction.php \
+  kiwi retention handoff-compaction preview \
+  --packet=/private/kiwi-handoff-preview-001.json --limit=100
+```
+
+`--packet` must name a **new private file outside the WordPress, content, plugin and uploads roots**. The parent must already exist and be private; keep filesystem access restricted. Preview writes this file, but updates **zero Handoffs** and does not create an archive or run an archive check. It captures at most 500 rows (default 100), ordered by `(created_at, id)`. The signed packet binds source/database/site identity, inspected IDs, original/expected fingerprints, window and byte estimates. Neither this file nor the compact JSON result contains customer raw contexts or device values. A packet is an approval reference, **not a backup**.
+
+Review the returned `window`, `inspected_rows`, `eligible_rows`, `skip_reasons`, estimated before/after bytes and `estimated_saving_bytes`. Save the returned `packet_id`. `next_cursor` describes the **last inspected row**, including skipped rows; `has_more` identifies further candidates. A subsequent, separately initiated preview can use both `--after-created='YYYY-MM-DD HH:MM:SS'` and `--after-id=123` with a different private packet filename. Nothing starts that preview automatically. A changed window should be reviewed again rather than blindly reusing an earlier continuation.
+
+Production rollout requires deployment authorization first. **After the production preview, the first production apply requires the user's separate explicit authorization for exactly that packet.** Then run it once and stop:
+
+```bash
+wp --path=/path/to/wordpress \
+  --require=/path/to/kiwi-backend/tools/database/kiwi-handoff-raw-context-compaction.php \
+  kiwi retention handoff-compaction apply \
+  --packet=/private/kiwi-handoff-preview-001.json --packet-id=SHA256_FROM_PREVIEW
+```
+
+Apply verifies the signature and context, takes a non-waiting exclusive packet lock and the existing archive-generation lock, and checks generation identity again. A busy archive causes a stopped apply with zero changes. It never waits for the archive worker. Already frozen archive scopes are excluded, including initialization, prepared/interrupted pages and terminal frozen scopes with possible receipt evidence. This preserves the source representation covered by those receipts, even after a retention-period change. The normal archive worker may still copy either complete or previously compacted rows; it does not depend on compaction success.
+
+Each approved candidate is checked again against the current calendar window, freshly read retention settings, current raw context and all seven columns. Only `raw_context` is updated, using an InnoDB transaction, a connection-bound conditional write and an exact readback. The SQL write also guards the settings value and archive ownership. Changed/deleted/newly archive-owned rows are skipped without replacements. A second apply of the same packet changes zero rows. The packet has a 30-second execution budget; remaining approved rows are reported as skipped, with no automatic continuation.
+
+Rows with invalid/non-object JSON, duplicate keys (including escaped names or nested duplicates), unfamiliar inner fields, unexpected types or unequal values remain whole. Flags accept only unambiguous boolean/0/1 representations; text comparison is case-sensitive and exact. Missing inner fields and the PHP writer's empty list are removable only when all corresponding columns hold their schema defaults (including the two nullable text defaults). A missing block is already compact and requires no write.
+
+Results separate **estimated** bytes for the preview packet from **actual** bytes of confirmed changed rows. Lengths count bytes, including UTF-8. `changed_ids` permits comparison with the same IDs in a private before-copy; `skip_reasons` explains omissions. A stopped apply reports its confirmed progress and remaining rows when available. Exit code `2`, `stopped=true`, a readback error, or any unexpected difference requires investigation before another packet. A crash or lost response can leave the result uncertain: inspect the same IDs and use the same signed packet for an explicitly authorized recheck; never assume rollback of earlier committed rows.
+
+Before enabling writes, keep a suitable protected before-copy and compare the seven device columns, retained JSON and Handoff statistics for those same IDs. After their regular archival, inspect a consistent archive copy for the IDs, device columns and raw-context bytes. Logical byte savings do not prove physical MySQL/SQLite shrink or reduced billed IOPS. For a physical archive comparison, use expendable copies with identical rows and identical packing; never rewrite a production archive for this measurement.
+
+**Stop/rollback:** stop further manual invocations. There is no schedule to disable. Already removed original JSON bytes can be restored exactly only from a suitable before-copy through a separately approved repair. Reverting the command code cannot reconstruct those bytes. Leave regular retention and all archive safety gates in place.
+
 ## SMS assignment dry-run
 
 The source `sms_body_variant_assignments` starts disabled with a 90-day retention period. Once a dry-run is authorized and enabled, inspect its row in `wp_kiwi_retention_cleanup_runs` by `source_key` and `run_id`. Check the frozen cutoff, `eligible_rows`, `dry_run = 1` and zero archived and deleted rows. The worker leaves the original assignments and summary counters in place.
