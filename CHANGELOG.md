@@ -2,6 +2,9 @@
 
 Changes are listed by date (newest first). Only medium-impact or higher updates are included.
 
+2026-12-03:
+- [Handoff raw-context compaction] Add an explicit preview/apply WP-CLI artifact for one signed, bounded packet. Remove only device hints proven redundant with the seven dedicated columns, preserve retained JSON bytes, recheck current age/settings/archive ownership and report estimated versus confirmed byte savings. Keep rollout manual, require separate authorization after the production preview, and preserve existing archives and regular retention. (#134)
+
 2026-12-02:
 - [Landing-page favicons] Add optional validated per-page PNG metadata and a shared renderer icon link using the existing media base. Configure the four approved motifs across eight pages, preserving shared files for related designs and keeping invalid or missing favicon settings nonblocking. Media upload and deployment remain separately authorized. (#191)
 
