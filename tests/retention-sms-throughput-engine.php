@@ -58,7 +58,7 @@ if ($resume) {
     if ($before === null || $before['finished_at'] !== null) { throw new RuntimeException('A cross-version child requires an open checkpoint'); }
     $run = $complete($run);
     if (!$points || (int)$run['deleted_rows'] <= (int)$before['deleted_rows']) { throw new RuntimeException('Cross-version child made no confirmed progress'); }
-    $workerDigest = hash('sha256', str_replace("\r\n", "\n", file_get_contents(ABSPATH . 'includes/services/class-retention-sms-worker.php')));
+    $workerDigest = sms_test_worker_digest(ABSPATH);
     echo 'BENCH_CHILD ', json_encode(['status'=>$run['status'],'archived'=>$run['archived_rows'],
         'deleted'=>$run['deleted_rows'],'worker_calls'=>count($points),'pid'=>getmypid(),
         'code_root'=>ABSPATH,'worker_sha256'=>$workerDigest]), "\n";
@@ -166,9 +166,8 @@ if ($mode === 'schema-in-loop') {
     $handoff=$root.'/resume.json';file_put_contents($handoff,json_encode(['root'=>$root,'audit_id'=>(int)$run['id']]));
     $otherRoot = getenv('KIWI_SMS_OTHER_CODE_ROOT');
     if (!is_string($otherRoot) || !is_dir($otherRoot . '/includes')) { throw new RuntimeException('An explicit other code snapshot is required'); }
-    $workerFile = 'includes/services/class-retention-sms-worker.php';
-    $workerHash = static fn(string $root): string => hash('sha256', str_replace("\r\n", "\n", file_get_contents($root . '/' . $workerFile)));
-    et_check($workerHash(ABSPATH) !== $workerHash($otherRoot), 'Cross-version snapshots contain different worker implementations');
+    et_check(sms_test_worker_digest(ABSPATH) !== sms_test_worker_digest($otherRoot),
+        'Cross-version snapshots contain different worker implementations');
     $entry = __DIR__ . '/retention-engagement-tests.php';
     $env=getenv();$env['KIWI_RETENTION_TEST_DATABASE']=$database;
     $env['KIWI_RETENTION_TEST_CODE_ROOT']=$otherRoot;
@@ -178,7 +177,8 @@ if ($mode === 'schema-in-loop') {
     if (!preg_match('/^BENCH_CHILD (.+)$/m', $stdout, $match)) { throw new RuntimeException('Missing cross-version child evidence'); }
     $childEvidence=json_decode($match[1],true,512,JSON_THROW_ON_ERROR);
     et_check($childEvidence['pid'] !== getmypid() && $childEvidence['worker_calls'] > 0
-        && $childEvidence['worker_sha256'] === $workerHash($otherRoot), 'The other code snapshot actually advances the checkpoint in a fresh process');
+        && $childEvidence['worker_sha256'] === sms_test_worker_digest($otherRoot),
+        'The other code snapshot actually advances the checkpoint in a fresh process');
     echo $stdout;
     $run=$runs->find_run_by_id((int)$run['id']);
     et_check($run['status']==='completed' && (int)$run['deleted_rows']===$n, 'The same durable run resumes across the fixture192/original code boundary');

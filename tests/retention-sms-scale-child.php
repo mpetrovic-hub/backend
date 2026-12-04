@@ -64,6 +64,7 @@ preg_match('/^VmHWM:\s+(\d+) kB/m', $usage, $peak);
 echo json_encode([
     'pid'=>getmypid(), 'connection'=>(int) $wpdb->get_var('SELECT CONNECTION_ID()'), 'seconds'=>$elapsed,
     'memory_limit'=>ini_get('memory_limit'),
+    'code_root'=>ABSPATH, 'worker_sha256'=>sms_test_worker_digest(ABSPATH),
     'cpu_seconds'=>$cpuSeconds($cpuAfter) - $cpuSeconds($cpuBefore), 'io'=>$io,
     'peak_php_bytes'=>memory_get_peak_usage(true), 'peak_rss_bytes'=>isset($peak[1]) ? (int) $peak[1] * 1024 : null,
     'read_result_bytes'=>$bytes, 'other_write_applied'=>$interference, 'result'=>$result,

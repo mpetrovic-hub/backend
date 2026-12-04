@@ -80,6 +80,12 @@ function sms_test_summary_values(array $counts): array
     return $counts;
 }
 
+function sms_test_worker_digest(string $root): string
+{
+    return hash('sha256', str_replace("\r\n", "\n", file_get_contents(rtrim($root, '/\\')
+        . '/includes/services/class-retention-sms-worker.php')));
+}
+
 function sms_test_components(string $root, int $rows = 50000): array
 {
     $key = Kiwi_Retention_Source_Registry::SOURCE_SMS_BODY_VARIANT_ASSIGNMENTS;

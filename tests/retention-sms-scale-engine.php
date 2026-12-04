@@ -169,7 +169,10 @@ for ($step = 0; $step < 10000 && $run['finished_at'] === null; ++$step) {
             && (int) $run['pending_members'] > 0, 'The large run leaves a real unconsumed receipt within its small work budget');
         $partial = true;
     } elseif ($action === 'rollback-worker') {
-        et_check($work > 0 && $record['pid'] !== getmypid(), 'A fresh baseline worker advances the new large partial checkpoint');
+        et_check($work > 0 && $record['pid'] !== getmypid()
+            && $record['worker_sha256'] === sms_test_worker_digest($otherCode)
+            && $record['worker_sha256'] !== sms_test_worker_digest(ABSPATH),
+            'A fresh baseline worker advances the new large partial checkpoint');
         $rollback = true;
     } elseif ($action === 'schedule-failure') {
         et_check($record['result']['success'] === false && ($record['result']['scheduling_error_code'] ?? '') === 'retention_worker_schedule_failed'
