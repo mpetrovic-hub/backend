@@ -111,7 +111,7 @@ final class Kiwi_Retention_Sms_Deletion_Evidence
             }
             // Recheck the complete stored-state token and audit fields on every page.
             // Reuse only the validation of that exact unchanged value within this instance.
-            if ($this->page_entries_signature !== $signature) {
+            if ($this->page_entries_signature !== $signature || $this->page_entries_gate_hash !== $gate_hash) {
                 $this->page_entries = [];
                 $this->page_entries_signature = null;
                 $this->page_entries_run = null;

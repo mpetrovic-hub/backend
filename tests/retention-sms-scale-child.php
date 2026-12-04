@@ -6,6 +6,9 @@ $root = realpath($context['root']);
 if ($root === false || strpos($root, sys_get_temp_dir() . '/kiwi-sms192-scale-') !== 0) {
     throw new RuntimeException('Invalid private scale archive root');
 }
+if (is_file($root . '/stop-requested')) {
+    throw new RuntimeException('Scale test intentionally stopped before the next callback');
+}
 $GLOBALS['engagement_test_now'] = $context['now'];
 $GLOBALS['engagement_test_cron'] = $context['cron'] ?? [];
 $GLOBALS['retention_test_schedule_failures'] = !empty($context['fail_schedule']) ? 1 : 0;
@@ -64,5 +67,6 @@ echo json_encode([
     'cpu_seconds'=>$cpuSeconds($cpuAfter) - $cpuSeconds($cpuBefore), 'io'=>$io,
     'peak_php_bytes'=>memory_get_peak_usage(true), 'peak_rss_bytes'=>isset($peak[1]) ? (int) $peak[1] * 1024 : null,
     'read_result_bytes'=>$bytes, 'other_write_applied'=>$interference, 'result'=>$result,
+    'lock_wait_injected'=>$f['lock']->injected,
     'run'=>sms_test_run_metadata(), 'cron'=>$GLOBALS['engagement_test_cron'] ?? [],
 ], JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR), "\n";

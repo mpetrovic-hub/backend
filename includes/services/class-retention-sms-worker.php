@@ -273,8 +273,6 @@ class Kiwi_Retention_Sms_Worker extends Kiwi_Retention_Sms_Worker_Support
         } finally {
             if ($held_handles === null) { $this->release_archives($handles); }
         }
-        // A busy reader/writer has not proved a changed inventory. Compare its basis after waiting.
-        if ($blocked === 'archive_lock_active') { return $this->audit_wait($run, $blocked); }
         if ($blocked !== null) { return $this->wait_for_inventory($run, $state, $blocked); }
         $added = array_diff($current, $required);
         if (isset($state['pending_archive']) || (int) $run['archived_rows'] > 0) {
@@ -294,6 +292,8 @@ class Kiwi_Retention_Sms_Worker extends Kiwi_Retention_Sms_Worker_Support
 
     private function wait_for_inventory(array $run, array $state, string $reason = 'sms_archive_history_missing'): array
     {
+        // Contention at any generation-lock boundary does not prove a changed or missing file.
+        if ($reason === 'archive_lock_active') { return $this->audit_wait($run, $reason); }
         if (empty($state['inventory_interrupted'])) {
             $state['inventory_interrupted'] = true;
             $stored = $this->store_progress($run, $state, $run['worker_phase'],

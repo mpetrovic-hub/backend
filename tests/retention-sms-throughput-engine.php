@@ -1,15 +1,6 @@
 <?php
 // Synthetic real-engine checks through source admission and the public SMS worker.
-foreach (['repositories/class-sms-body-variant-repository.php','repositories/class-sales-repository.php',
-    'repositories/class-nth-event-repository.php','repositories/class-nth-flow-transaction-repository.php',
-    'providers/nth/class-nth-premium-sms-normalizer.php','providers/nth/class-nth-sms-sale-evidence.php',
-    'services/class-sms-body-variant-service.php'] as $file) { require_once ABSPATH . 'includes/' . $file; }
-class Sms_Throughput_Test_Config extends Kiwi_Config {
-    public $rows = 50000;
-    public $seconds = 60;
-    public function get_retention_worker_row_limit(): int { return $this->rows; }
-    public function get_retention_worker_time_limit_seconds(): int { return $this->seconds; }
-}
+require_once __DIR__ . '/retention-sms-test-support.php';
 class Sms_Throughput_Test_Archive extends Kiwi_Retention_Sqlite_Archive_Service {
     public $delay = 0;
     public $after_write = null;
@@ -22,6 +13,9 @@ class Sms_Throughput_Test_Archive extends Kiwi_Retention_Sqlite_Archive_Service 
 }
 $resume = ($argv[1] ?? '') === '--sms-throughput-resume';
 $mode = $resume ? 'resume-child' : ($argv[2] ?? 'normal');
+if ($mode === 'old-to-new' && !getenv('KIWI_RETENTION_TEST_CODE_ROOT')) {
+    throw new RuntimeException('old-to-new requires an explicit initial baseline code snapshot');
+}
 $n = 2000;
 $groupCount = 4;
 $key = 'sms_body_variant_assignments';
@@ -30,7 +24,7 @@ $root = $resume ? json_decode(file_get_contents($argv[2]), true, 512, JSON_THROW
 if (!$resume) { mkdir($root . '/sqlite', 0700, true); }
 define('KIWI_RETENTION_ARCHIVE_ROOT', $root);
 $GLOBALS['retention_test_options']['kiwi_retention_settings'] = [$key => ['enabled'=>true,'dry_run'=>false,'retention_days'=>90]];
-$config = new Sms_Throughput_Test_Config();
+$config = new Sms_Retention_Test_Config();
 $archive = new Sms_Throughput_Test_Archive($config);
 $service = new Kiwi_Retention_Cleanup_Service($config, null, null, null, $archive);
 $runs = new Kiwi_Retention_Cleanup_Run_Repository();
@@ -60,9 +54,14 @@ $complete = static function (array $run) use ($step): array {
 if ($resume) {
     $data = json_decode(file_get_contents($argv[2]), true, 512, JSON_THROW_ON_ERROR);
     $run = $runs->find_run_by_id($data['audit_id']);
+    $before = $run;
+    if ($before === null || $before['finished_at'] !== null) { throw new RuntimeException('A cross-version child requires an open checkpoint'); }
     $run = $complete($run);
+    if (!$points || (int)$run['deleted_rows'] <= (int)$before['deleted_rows']) { throw new RuntimeException('Cross-version child made no confirmed progress'); }
+    $workerDigest = hash('sha256', str_replace("\r\n", "\n", file_get_contents(ABSPATH . 'includes/services/class-retention-sms-worker.php')));
     echo 'BENCH_CHILD ', json_encode(['status'=>$run['status'],'archived'=>$run['archived_rows'],
-        'deleted'=>$run['deleted_rows'],'worker_calls'=>count($points)]), "\n";
+        'deleted'=>$run['deleted_rows'],'worker_calls'=>count($points),'pid'=>getmypid(),
+        'code_root'=>ABSPATH,'worker_sha256'=>$workerDigest]), "\n";
     return;
 }
 et_create_health_options();
@@ -94,9 +93,7 @@ $insert($n+2,'2026-10-01 00:00:00',false);
 $wpdb->query('COMMIT');
 $saveSummaries = static function (bool $initial) use (&$groupValues, $groupCount, $summary, $wpdb): void {
     foreach ($groupValues as $g=>$values) {
-        $rates=['cta1_cr'=>['cta1','assignments'],'handoff_hidden_cr'=>['handoff_hidden','handoff_attempted'],
-            'conv_cr'=>['conv','assignments'],'conv_per_cta1_cr'=>['conv','cta1'],'conv_per_hidden_cr'=>['conv','handoff_hidden']];
-        foreach ($rates as $rate=>[$top,$bottom]) { $values[$rate]=$values[$bottom]>0?round(100*$values[$top]/$values[$bottom],2):0; }
+        $values = sms_test_summary_values($values);
         if ($initial) { $wpdb->insert($summary, $values+['created_at'=>'2026-07-01','updated_at'=>'2026-10-12',
             'landing_key'=>'fixture192-throughput','service_key'=>'fixture192-service','variant_key'=>'v'.$g,
             'seed'=>'fixture','allocation_version'=>'experiment']); }
@@ -163,15 +160,25 @@ if ($mode === 'schema-in-loop') {
 } elseif (in_array($mode,['old-to-new','new-to-old'],true)) {
     if ($mode==='new-to-old') { $config->rows=750; }
     $first=$step($run);
+    et_check($first['finished_at'] === null && (int)$first['archived_rows'] === 500
+        && (int)$first['deleted_rows'] === ($mode === 'old-to-new' ? 0 : 250),
+        'The intended initial version leaves its real open copy or partial-delete checkpoint');
     $handoff=$root.'/resume.json';file_put_contents($handoff,json_encode(['root'=>$root,'audit_id'=>(int)$run['id']]));
     $otherRoot = getenv('KIWI_SMS_OTHER_CODE_ROOT');
     if (!is_string($otherRoot) || !is_dir($otherRoot . '/includes')) { throw new RuntimeException('An explicit other code snapshot is required'); }
+    $workerFile = 'includes/services/class-retention-sms-worker.php';
+    $workerHash = static fn(string $root): string => hash('sha256', str_replace("\r\n", "\n", file_get_contents($root . '/' . $workerFile)));
+    et_check($workerHash(ABSPATH) !== $workerHash($otherRoot), 'Cross-version snapshots contain different worker implementations');
     $entry = __DIR__ . '/retention-engagement-tests.php';
     $env=getenv();$env['KIWI_RETENTION_TEST_DATABASE']=$database;
     $env['KIWI_RETENTION_TEST_CODE_ROOT']=$otherRoot;
-    $child=proc_open([PHP_BINARY,$entry,'--sms-throughput-resume',$handoff],[0=>['pipe','r'],1=>['pipe','w'],2=>['pipe','w']],$pipes,null,$env);
+    $child=proc_open([PHP_BINARY,'-d','memory_limit='.ini_get('memory_limit'),$entry,'--sms-throughput-resume',$handoff],[0=>['pipe','r'],1=>['pipe','w'],2=>['pipe','w']],$pipes,null,$env);
     fclose($pipes[0]);$stdout=stream_get_contents($pipes[1]);fclose($pipes[1]);$stderr=stream_get_contents($pipes[2]);fclose($pipes[2]);$exit=proc_close($child);
     if($exit!==0){throw new RuntimeException('cross_version_child_failed:'.$stdout.$stderr);}
+    if (!preg_match('/^BENCH_CHILD (.+)$/m', $stdout, $match)) { throw new RuntimeException('Missing cross-version child evidence'); }
+    $childEvidence=json_decode($match[1],true,512,JSON_THROW_ON_ERROR);
+    et_check($childEvidence['pid'] !== getmypid() && $childEvidence['worker_calls'] > 0
+        && $childEvidence['worker_sha256'] === $workerHash($otherRoot), 'The other code snapshot actually advances the checkpoint in a fresh process');
     echo $stdout;
     $run=$runs->find_run_by_id((int)$run['id']);
     et_check($run['status']==='completed' && (int)$run['deleted_rows']===$n, 'The same durable run resumes across the fixture192/original code boundary');

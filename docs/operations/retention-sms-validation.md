@@ -19,6 +19,8 @@ php tests/retention-engagement-tests.php --sms-scheduling
 php tests/retention-engagement-tests.php --sms-preview
 php tests/retention-engagement-tests.php --sms-inventory busy
 php tests/retention-engagement-tests.php --sms-inventory page-busy
+php tests/retention-engagement-tests.php --sms-inventory correction-busy
+php tests/retention-engagement-tests.php --sms-inventory package-busy
 php tests/retention-engagement-tests.php --sms-inventory busy-changed
 php tests/retention-engagement-tests.php --sms-throughput budget
 php tests/retention-engagement-tests.php --sms-throughput deadline
@@ -46,7 +48,7 @@ php -d memory_limit=3072M tests/retention-engagement-tests.php --sms-scale full 
 
 `smoke` uses the identical flow with 5,000 candidates and 250 recent rows. `steady` omits the injected interruptions and does not require the other snapshot. To run the steady baseline against identical data, set `KIWI_RETENTION_TEST_CODE_ROOT` explicitly to the baseline before starting the same harness. Cross-version small cases are `--sms-throughput old-to-new` and `--sms-throughput new-to-old`, using `KIWI_SMS_OTHER_CODE_ROOT` for the other side.
 
-`SCALE_PROGRESS` emits phase/count/size/timing observations. `SCALE_RESULT` includes actual callbacks, PHP CPU time, PHP/RSS peaks, state/archive sizes and fingerprints; the per-callback report also contains process I/O deltas. `KIWI_SMS_SCALE_RESULT` can name an explicit local report file outside the repository. Large synthetic archives, context and progress files remain in the reported private temporary fixture directory for inspection; do not commit them.
+`SCALE_FIXTURE` identifies the private fixture and `SCALE_PROGRESS` emits phase/count/size/timing observations. `SCALE_RESULT` includes actual callbacks, PHP CPU time, PHP/RSS peaks, state/archive sizes and fingerprints; the per-callback report also contains process I/O deltas. `KIWI_SMS_SCALE_RESULT` can name an explicit local report file outside the repository. Large synthetic archives, context and progress files remain in the reported private temporary fixture directory for inspection; do not commit them. For an intentional developer stop, create `stop-requested` in that exact owned fixture root: the next child refuses to start its callback. An interrupted or stopped run is incomplete evidence and must not be reported as a passing full-volume test.
 
 Acceptance requires exact final totals, no frozen eligible originals left, byte-identical protected originals, unchanged summary counters/rates, an independently computed full-column source/archive fingerprint, an exact current batch receipt and unique deletion-manifest owner for every deleted ID, 500-ID maximum packages, final passed findings and retained initial baselines for all groups, and SQLite `integrity_check=ok`. A profile containing 659,321 IDs or a few sampled pages is not a completed full-flow test. Local elapsed times do not establish Hosting CPU/I/O limits, customer latency or a Production ETA.
 

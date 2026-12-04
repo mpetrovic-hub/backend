@@ -73,14 +73,16 @@ $archive->archive_snapshot_batch($source, $history, '2026-07-14 00:00:00', 'inve
 $wpdb->query('DELETE FROM ' . $source['source_table'] . ' WHERE id<10');
 $summary = $wpdb->prefix . 'kiwi_sms_body_variant_summary';
 $deleting = str_starts_with($case, 'delete') || $case === 'publication-delete';
-$initialActual = $deleting || str_starts_with($case, 'targeted') ? 5 : 0;
+$busyCase = in_array($case, ['busy', 'busy-changed', 'page-busy', 'correction-busy', 'package-busy'], true);
+$initialActual = $deleting || str_starts_with($case, 'targeted') || $busyCase ? 5 : 0;
 $wpdb->insert($summary, $groupKey + ['created_at'=>'2025-01-01', 'updated_at'=>'2025-01-01', 'assignments'=>$initialActual]);
-if (in_array($case, ['busy', 'busy-changed', 'page-busy'], true)) {
-    $run = $until($start(), $case === 'page-busy' ? 'sms_remeasure' : 'sms_archive');
+if ($busyCase) {
+    $phase = $case === 'correction-busy' ? 'sms_correction' : ($case === 'page-busy' ? 'sms_remeasure' : 'sms_archive');
+    $run = $until($start(), $phase);
     $before = $runs->find_run_by_id((int) $run['id']);
     $beforeSummary = $wpdb->get_results('SELECT * FROM ' . $summary . ' ORDER BY id');
     $held = null;
-    if ($case === 'page-busy') {
+    if (in_array($case, ['page-busy', 'correction-busy', 'package-busy'], true)) {
         $acquisitions = 0;
         $generationLock->before_acquire = static function (string $path) use (&$held, &$acquisitions, $generationLock, $oldPath): void {
             if ($path !== $oldPath || ++$acquisitions !== 2) { return; }
@@ -92,12 +94,16 @@ if (in_array($case, ['busy', 'busy-changed', 'page-busy'], true)) {
         $held = fopen($oldPath . '.lock', 'rb');
         if (!flock($held, LOCK_EX | LOCK_NB)) { throw new RuntimeException('Fixture lock unavailable'); }
     }
-    try { $waiting = $step($run); }
+    try { $waiting = $step($run); $wasHeld = is_resource($held); }
     finally {
         if (is_resource($held)) { flock($held, LOCK_UN); fclose($held); }
         $generationLock->before_acquire = null;
     }
-    et_check($waiting['gate_results_json'] === $before['gate_results_json']
+    $beforeFinding = json_decode($before['gate_results_json'], true);
+    $waitingFinding = json_decode($waiting['gate_results_json'], true);
+    // Completing a pending incident report is legitimate even if the following package must wait.
+    unset($beforeFinding['pending_group_events'], $waitingFinding['pending_group_events']);
+    et_check($wasHeld && $waitingFinding === $beforeFinding
         && (int) $waiting['archived_rows'] === (int) $before['archived_rows']
         && (int) $waiting['deleted_rows'] === (int) $before['deleted_rows']
         && $wpdb->get_results('SELECT * FROM ' . $summary . ' ORDER BY id') === $beforeSummary,

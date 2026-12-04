@@ -40,6 +40,7 @@ class Sms_Retention_Test_Lock extends Kiwi_Retention_Archive_Lock
 {
     public $busy_on_acquisition = 0;
     public $acquisitions = 0;
+    public $injected = false;
     private $held;
     public function acquire_for_archive(string $path): array
     {
@@ -47,6 +48,7 @@ class Sms_Retention_Test_Lock extends Kiwi_Retention_Archive_Lock
         if ($this->acquisitions === $this->busy_on_acquisition && is_file($path . '.lock')) {
             $this->held = fopen($path . '.lock', 'rb');
             if (!flock($this->held, LOCK_EX | LOCK_NB)) { throw new RuntimeException('Fixture archive lock unavailable'); }
+            $this->injected = true;
         }
         return parent::acquire_for_archive($path);
     }
@@ -66,6 +68,16 @@ function sms_test_create_tables(): void
         new Kiwi_Operational_Event_Repository(), new Kiwi_Landing_Session_Engagement_Repository()] as $repository) {
         $repository->create_table();
     }
+}
+
+function sms_test_summary_values(array $counts): array
+{
+    foreach (['cta1_cr'=>['cta1','assignments'], 'handoff_hidden_cr'=>['handoff_hidden','handoff_attempted'],
+        'conv_cr'=>['conv','assignments'], 'conv_per_cta1_cr'=>['conv','cta1'],
+        'conv_per_hidden_cr'=>['conv','handoff_hidden']] as $rate=>[$top,$bottom]) {
+        $counts[$rate] = $counts[$bottom] ? round(100 * $counts[$top] / $counts[$bottom], 2) : 0;
+    }
+    return $counts;
 }
 
 function sms_test_components(string $root, int $rows = 50000): array
@@ -95,7 +107,9 @@ function sms_test_run_metadata(): ?array
         OCTET_LENGTH(gate_results_json) AS state_bytes,
         SHA2(gate_results_json,256) AS state_sha256,
         JSON_UNQUOTE(JSON_EXTRACT(gate_results_json,'$.pending_archive.stage')) AS pending_stage,
-        JSON_LENGTH(gate_results_json,'$.pending_archive.members') AS pending_members
+        JSON_LENGTH(gate_results_json,'$.pending_archive.members') AS pending_members,
+        JSON_EXTRACT(gate_results_json,'$.inventory_interrupted') AS inventory_interrupted,
+        SHA2(JSON_EXTRACT(gate_results_json,'$.groups'),256) AS groups_sha256
         FROM {$wpdb->prefix}kiwi_retention_cleanup_runs WHERE source_key='sms_body_variant_assignments'
         AND dry_run=0 ORDER BY id DESC LIMIT 1");
 }

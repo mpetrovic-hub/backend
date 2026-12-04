@@ -14,6 +14,8 @@ if ($scenario === 'interrupted' && (!is_string($otherCode) || !is_dir($otherCode
 }
 $root = sys_get_temp_dir() . '/kiwi-sms192-scale-' . bin2hex(random_bytes(8));
 mkdir($root . '/sqlite', 0700, true);
+echo 'SCALE_FIXTURE ', json_encode(['root'=>$root, 'database'=>$database]), "\n";
+flush();
 $GLOBALS['engagement_test_now'] = '2026-11-28 17:57:54';
 sms_test_create_tables();
 $f = sms_test_components($root);
@@ -79,12 +81,7 @@ $insertRows($rows); unset($rows);
 $frozenMax = $lastEligible + $protected;
 $saveSummaries = static function (bool $initial) use (&$groupValues, $wpdb, $summary): void {
     foreach ($groupValues as $group) {
-        $values = $group['counts'];
-        foreach (['cta1_cr'=>['cta1','assignments'], 'handoff_hidden_cr'=>['handoff_hidden','handoff_attempted'],
-            'conv_cr'=>['conv','assignments'], 'conv_per_cta1_cr'=>['conv','cta1'],
-            'conv_per_hidden_cr'=>['conv','handoff_hidden']] as $rate=>[$top,$bottom]) {
-            $values[$rate] = $values[$bottom] ? round(100 * $values[$top] / $values[$bottom], 2) : 0;
-        }
+        $values = sms_test_summary_values($group['counts']);
         if ($initial) {
             if (!$wpdb->insert($summary, $group['key'] + $values + ['created_at'=>'2026-11-28', 'updated_at'=>'2026-11-28'])) {
                 throw new RuntimeException('Cannot create scale summary');
@@ -129,6 +126,7 @@ $expected = $sourceFingerprint('WHERE ' . $predicate);
 $protectedBefore = $sourceFingerprint('WHERE NOT (' . $predicate . ')');
 $context['cron'] = $started['cron']; $context['action'] = 'worker';
 $history = []; $busyEntry = false; $busyPage = false; $scheduleFault = false; $recovered = false;
+$busyCorrection = false; $busyPackage = false;
 $otherWrite = false; $partial = false; $rollback = false; $run = $initial;
 $activeStarted = hrtime(true);
 for ($step = 0; $step < 10000 && $run['finished_at'] === null; ++$step) {
@@ -136,12 +134,15 @@ for ($step = 0; $step < 10000 && $run['finished_at'] === null; ++$step) {
         !($event['hook'] === 'kiwi_retention_cleanup_worker' && ($event['args'][0] ?? '') === 'sms_body_variant_assignments')));
     $context['busy_on_acquisition'] = 0; $context['fail_schedule'] = false; $context['row_budget'] = 50000;
     $action = 'normal'; $codeRoot = '';
-    if ($otherWrite && $run['worker_phase'] === 'sms_recheck') {
+    if ($otherWrite && $run['worker_phase'] === 'sms_correction' && !$busyCorrection) {
+        $context['busy_on_acquisition'] = 2; $action = 'correction-wait';
+    } elseif ($otherWrite && $run['worker_phase'] === 'sms_recheck') {
         if (!$busyEntry) { $context['busy_on_acquisition'] = 1; $action = 'entry-wait'; $busyEntry = true; }
         elseif (!$busyPage) { $context['busy_on_acquisition'] = 2; $action = 'page-wait'; $busyPage = true; }
         elseif (!$scheduleFault) { $context['fail_schedule'] = true; $action = 'schedule-failure'; $scheduleFault = true; }
     } elseif ($otherWrite && $recovered && $run['worker_phase'] === 'sms_archive') {
-        if (!$partial) { $context['row_budget'] = 750; $action = 'partial'; }
+        if (!$busyPackage) { $context['busy_on_acquisition'] = 2; $action = 'package-wait'; }
+        elseif (!$partial) { $context['row_budget'] = 750; $action = 'partial'; }
         elseif (!$rollback) { $codeRoot = $otherCode; $action = 'rollback-worker'; }
     }
     $before = $run;
@@ -153,7 +154,16 @@ for ($step = 0; $step < 10000 && $run['finished_at'] === null; ++$step) {
     $work = (int) $run['archived_rows'] - (int) $before['archived_rows'] + (int) $run['deleted_rows'] - (int) $before['deleted_rows'];
     if ($work < 0 || $work > $context['row_budget']) { throw new RuntimeException('The scale worker exceeded its row-action budget'); }
     if (in_array($action, ['entry-wait', 'page-wait'], true)) {
-        et_check($work === 0 && $run['state_sha256'] === $before['state_sha256'], 'A large saved review survives ' . $action);
+        et_check($record['lock_wait_injected'] && $work === 0 && $run['state_sha256'] === $before['state_sha256'],
+            'A large saved review survives ' . $action);
+    } elseif ($action === 'correction-wait') {
+        et_check($record['lock_wait_injected'] && $work === 0 && $run['state_sha256'] === $before['state_sha256'],
+            'The large correction finding survives contention after its outer inventory check');
+        $busyCorrection = true;
+    } elseif ($action === 'package-wait' && $record['lock_wait_injected']) {
+        et_check($work === 0 && $run['groups_sha256'] === $before['groups_sha256']
+            && empty($run['inventory_interrupted']), 'The large package finding survives contention after its outer inventory check');
+        $busyPackage = true;
     } elseif ($action === 'partial' && $work > 0) {
         et_check($work <= 750 && in_array($run['pending_stage'], ['copy', 'delete'], true)
             && (int) $run['pending_members'] > 0, 'The large run leaves a real unconsumed receipt within its small work budget');
@@ -216,7 +226,8 @@ $maxBatch = (int) $sqlite->query("SELECT MAX(n) FROM (SELECT COUNT(*) n FROM arc
     ON b.archive_batch_id=r.archive_batch_id WHERE b.source_key='sms_body_variant_assignments' GROUP BY r.archive_batch_id)")->fetchColumn();
 et_check($maxBatch <= 500 && $sqlite->query('PRAGMA integrity_check')->fetchAll(PDO::FETCH_COLUMN) === ['ok'],
     'The completed SQLite archive is intact and every real SMS package remains bounded to 500 IDs');
-if ($scenario === 'interrupted') { et_check($otherWrite && $busyEntry && $busyPage && $scheduleFault && $recovered && $partial && $rollback,
+if ($scenario === 'interrupted') { et_check($otherWrite && $busyEntry && $busyPage && $busyCorrection && $busyPackage
+    && $scheduleFault && $recovered && $partial && $rollback,
     'The full run includes other-source writes, both waits, daily recovery, a partial packet and a baseline rollback worker'); }
 $groups = json_decode($wpdb->get_var('SELECT JSON_EXTRACT(gate_results_json,\'$.groups\') FROM '
     . $f['runs']->get_table_name() . ' WHERE id=' . (int) $run['id']), true, 512, JSON_THROW_ON_ERROR);
