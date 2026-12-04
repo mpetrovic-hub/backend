@@ -12,6 +12,11 @@ final class Kiwi_Retention_Sms_Deletion_Evidence
     private const MANIFEST = "JSON_EXTRACT(IF(JSON_VALID(gate_results_json),gate_results_json,'{}'),'$.deleted_batches')";
     private const PAGE_SIZE = 8;
     private $runs;
+    private $page_entries_signature = null;
+    private $page_entries = [];
+    private $page_entries_run = null;
+    private $page_entries_manifest_hash = null;
+    private $page_entries_gate_hash = null;
 
     public function __construct(?Kiwi_Retention_Cleanup_Run_Repository $runs = null)
     {
@@ -72,12 +77,14 @@ final class Kiwi_Retention_Sms_Deletion_Evidence
             throw new RuntimeException('sms_deletion_audit_cursor_invalid');
         }
         if ($cursor['last_id'] === $cursor['max_id']) { return true; }
-        $row_limit = min($limit, self::PAGE_SIZE);
-        $page = $this->read_rows($wpdb->prepare('SELECT ' . self::AUDIT_FIELDS . ',' . self::MANIFEST . " AS manifest FROM {$table}
+        $row_limit = $this->page_entries_run !== null || isset($cursor['active']) ? 1 : min($limit, self::PAGE_SIZE);
+        $projection_args = [];
+        $projection = $this->page_manifest_projection($projection_args);
+        $page = $this->read_rows($wpdb->prepare('SELECT ' . self::AUDIT_FIELDS . ',' . $projection . " FROM {$table}
             WHERE source_key=%s AND dry_run=0 AND id>%d AND id<=%d
                 AND (deleted_rows>0 OR JSON_LENGTH(IF(JSON_VALID(gate_results_json),gate_results_json,'{}'),'$.deleted_batches')>0)
             ORDER BY id LIMIT %d",
-            $source, $cursor['last_id'], $cursor['max_id'], $row_limit
+            ...array_merge($projection_args, [$source, $cursor['last_id'], $cursor['max_id'], $row_limit])
         ));
         $resume = $cursor['active'] ?? null;
         if ($resume !== null && (!is_array($resume) || (int) ($page[0]['id'] ?? 0) !== ($resume['id'] ?? null))) {
@@ -85,14 +92,38 @@ final class Kiwi_Retention_Sms_Deletion_Evidence
         }
         foreach ($page as $run) {
             if ($limit === 0) { return false; }
-            $manifest = (string) $run['manifest'];
-            unset($run['manifest']);
+            $manifest = $run['manifest'];
+            $gate_hash = $run['gate_hash'];
+            $reused = (string) $run['manifest_reused'] === '1';
+            unset($run['manifest'], $run['gate_hash'], $run['manifest_reused']);
+            if (!is_string($gate_hash) || preg_match('/^[a-f0-9]{64}$/D', $gate_hash) !== 1) {
+                throw new RuntimeException('sms_deletion_audit_read_failed');
+            }
+            if ($reused && ($this->page_entries_run !== $run || $this->page_entries_gate_hash !== $gate_hash
+                || $this->page_entries_manifest_hash === null)) {
+                throw new RuntimeException('sms_deletion_audit_read_failed');
+            }
+            $manifest_hash = $reused ? $this->page_entries_manifest_hash : hash('sha256', (string) $manifest);
             $offset = $resume['offset'] ?? 0;
-            $signature = hash('sha256', json_encode($run, JSON_THROW_ON_ERROR) . hash('sha256', $manifest));
+            $signature = hash('sha256', json_encode($run, JSON_THROW_ON_ERROR) . $manifest_hash);
             if ($resume !== null && (($resume['signature'] ?? null) !== $signature || !is_int($offset) || $offset < 1)) {
                 throw new RuntimeException('sms_deletion_audit_changed');
             }
-            $entries = $this->entries($run, $manifest);
+            // Recheck the complete stored-state token and audit fields on every page.
+            // Reuse only the validation of that exact unchanged value within this instance.
+            if ($this->page_entries_signature !== $signature) {
+                $this->page_entries = [];
+                $this->page_entries_signature = null;
+                $this->page_entries_run = null;
+                $this->page_entries_manifest_hash = null;
+                $this->page_entries_gate_hash = null;
+                $this->page_entries = $this->entries($run, (string) $manifest);
+                $this->page_entries_signature = $signature;
+                $this->page_entries_run = $run;
+                $this->page_entries_manifest_hash = $manifest_hash;
+            }
+            $this->page_entries_gate_hash = $gate_hash;
+            $entries = $this->page_entries;
             if ($offset >= count($entries)) { throw new RuntimeException('sms_deletion_audit_cursor_invalid'); }
             foreach (array_slice($entries, $offset, $limit) as $entry) {
                 $this->deliver($run, $entry, $visitor, $incomplete);
@@ -109,6 +140,35 @@ final class Kiwi_Retention_Sms_Deletion_Evidence
         }
         if (count($page) < $row_limit) { $cursor['last_id'] = $cursor['max_id']; }
         return $cursor['last_id'] === $cursor['max_id'];
+    }
+
+
+    /** Reread the complete change token, but return the large value only when validation is needed. */
+    private function page_manifest_projection(array &$projection_args): string
+    {
+        global $wpdb;
+        $manifest = self::MANIFEST;
+        $hash = "SHA2(COALESCE(gate_results_json,''),256)";
+        $value = $manifest;
+        $reused = '0';
+        if ($this->page_entries_run !== null && $this->page_entries_gate_hash !== null) {
+            $guards = [];
+            $args = [];
+            foreach (explode(',', self::AUDIT_FIELDS) as $column) {
+                if ($this->page_entries_run[$column] === null) {
+                    $guards[] = '`' . $column . '` IS NULL';
+                } else {
+                    $guards[] = 'BINARY `' . $column . '` <=> BINARY %s';
+                    $args[] = $this->page_entries_run[$column];
+                }
+            }
+            $args[] = $this->page_entries_gate_hash;
+            $unchanged = implode(' AND ', $guards) . ' AND ' . $hash . '=%s';
+            $projection_args = array_merge($args, $args);
+            $value = 'CASE WHEN ' . $unchanged . ' THEN NULL ELSE ' . $manifest . ' END';
+            $reused = 'CASE WHEN ' . $unchanged . ' THEN 1 ELSE 0 END';
+        }
+        return $value . ' AS manifest,' . $hash . ' AS gate_hash,' . $reused . ' AS manifest_reused';
     }
 
     private function read_rows(string $sql): array

@@ -1,0 +1,60 @@
+# SMS retention validation
+
+## Read when
+
+- Validating SMS worker continuation, review recovery, exact receipts or a large first cleanup.
+- Preparing the separately authorized deployment and operational review in #189.
+
+## Local test boundary
+
+Use the existing standalone `tests/retention-engagement-tests.php` harness with a disposable MariaDB and real SQLite. It refuses credentials without an explicit loopback TCP DSN. `KIWI_RETENTION_TEST_CREDENTIALS_FILE` points to a private, untracked JSON file containing `dsn`, `username` and `password`; the DSN has the form `mysql:host=127.0.0.1;port=PORT;charset=utf8mb4`. Never use Production credentials or a forwarded Production connection. The harness creates a random `codex_test_72_...` database and drops only that database in its normal teardown.
+
+The primary actions are the public source scheduler and SMS worker. The audit repository, MySQL originals/summary and SQLite archive/receipt tables are the persistent contract being verified. Inject scheduling failure only at the WordPress boundary and contention through real generation locks. Preserve the original protected-row and full-payload assertions when arranging a smaller work allowance to stop after a copy. No synthetic traffic is sent to Production or external Aggregator endpoints.
+
+Run the relevant real-engine modes with this private environment:
+
+```sh
+php tests/retention-engagement-tests.php --sms-recovery
+php tests/retention-engagement-tests.php --sms-scheduling
+php tests/retention-engagement-tests.php --sms-preview
+php tests/retention-engagement-tests.php --sms-inventory busy
+php tests/retention-engagement-tests.php --sms-inventory page-busy
+php tests/retention-engagement-tests.php --sms-inventory busy-changed
+php tests/retention-engagement-tests.php --sms-throughput budget
+php tests/retention-engagement-tests.php --sms-throughput deadline
+php tests/retention-engagement-tests.php --sms-throughput schema-in-loop
+php tests/retention-engagement-tests.php --sms-throughput interrupted-loop
+```
+
+The original live, archive-batch, publication, group comparison, protection and sale-history modes remain relevant. Also run `php tests/run-tests.php`, PHP lint and `git diff --check`. On Linux, retain the verified native archive-health test bundle with canonical LF sources; missing build artifacts or a raw source hash mismatch must not be counted as a passing suite.
+
+## Full first-run profile
+
+`--sms-scale full interrupted` creates 659,321 eligible originals plus 26,175 cutoff-equal/recent rows. Twenty-four gaps in the original IDs put the frozen upper key at 685,520, matching the first Production scope size. A later old import above that frozen key must remain. The deterministic data represents 126 groups, about 92 groups in each 500-ID page, all original columns, UTF-8/quotes/newlines, seven nontrivial counters and approximately 1 KiB of synthetic JSON context per original. It contains no customer content. Source dates span January through August 2026; the frozen cutoff is `2026-08-30 00:00:00` in the controlled WordPress calendar.
+
+The driver starts a fresh PHP process and real database connection for each scheduler/worker invocation. Each child inherits the parent's PHP memory allowance. It includes a real shared-file write by another retention source, waits at the outer and inner lock boundaries, rejected scheduling, next-day source recovery without replacing the run, a genuine small-budget open packet, and a fresh baseline-code worker consuming that new checkpoint. The final candidate continues afterwards. No Cron delay is slept; report callback computation, process/driver wall time and requested wakeups separately.
+
+Prepare an explicit old code snapshot without a worktree, for example by extracting `git archive BASE_COMMIT` into a temporary directory. Set `KIWI_SMS_OTHER_CODE_ROOT` to that directory. The harness loads the snapshot's production classes while retaining the current test driver. This setting must refer to a reviewed local snapshot, not downloaded executable code.
+
+```sh
+# KIWI_RETENTION_TEST_CREDENTIALS_FILE points to the disposable loopback database.
+# KIWI_SMS_OTHER_CODE_ROOT points to the explicit reviewed baseline snapshot.
+php -d memory_limit=3072M tests/retention-engagement-tests.php --sms-scale smoke interrupted
+php -d memory_limit=3072M tests/retention-engagement-tests.php --sms-scale full interrupted
+php -d memory_limit=3072M tests/retention-engagement-tests.php --sms-scale full steady
+```
+
+`smoke` uses the identical flow with 5,000 candidates and 250 recent rows. `steady` omits the injected interruptions and does not require the other snapshot. To run the steady baseline against identical data, set `KIWI_RETENTION_TEST_CODE_ROOT` explicitly to the baseline before starting the same harness. Cross-version small cases are `--sms-throughput old-to-new` and `--sms-throughput new-to-old`, using `KIWI_SMS_OTHER_CODE_ROOT` for the other side.
+
+`SCALE_PROGRESS` emits phase/count/size/timing observations. `SCALE_RESULT` includes actual callbacks, PHP CPU time, PHP/RSS peaks, state/archive sizes and fingerprints; the per-callback report also contains process I/O deltas. `KIWI_SMS_SCALE_RESULT` can name an explicit local report file outside the repository. Large synthetic archives, context and progress files remain in the reported private temporary fixture directory for inspection; do not commit them.
+
+Acceptance requires exact final totals, no frozen eligible originals left, byte-identical protected originals, unchanged summary counters/rates, an independently computed full-column source/archive fingerprint, an exact current batch receipt and unique deletion-manifest owner for every deleted ID, 500-ID maximum packages, final passed findings and retained initial baselines for all groups, and SQLite `integrity_check=ok`. A profile containing 659,321 IDs or a few sampled pages is not a completed full-flow test. Local elapsed times do not establish Hosting CPU/I/O limits, customer latency or a Production ETA.
+
+## Controlled deployment and rollback
+
+1. Keep merge and deployment separately authorized. Record the reviewed artifact/commit and all local evidence before publication. No SQL schema migration or new persistent checkpoint format is introduced.
+2. Immediately before approved deployment, read actual installed code, source settings, open run ID, phase, cutoff, upper key, archive path, counts and current protection. A historical snapshot identifying run 323 is not proof it remains open at rollout time. Never reopen failed run 310 or erase progress/receipts.
+3. Use the existing controlled deployment procedure to publish the complete matching PHP bundle at a safe worker boundary. Coordinate active callbacks and the existing Cron/source locks; do not assume setting `enabled=false` cancels a frozen run. Do not edit the server cadence or other retention settings as part of this code change.
+4. Read the resulting state and observe naturally scheduled continuation of that same open run. Check counter/cursor progression, exact receipts, group findings, scheduling acknowledgement and operational events. Inspect actual Hosting CPU/I/O/RAM and natural customer response while the denser worker runs; no synthetic SMS, Sale, purchase, replay or postback is permitted on Production.
+5. If rollback is approved, restore the prior complete code artifact and retain the compatible stored run/checkpoint. Old code retains its slow single-step behavior and old stale-review vulnerability; monitor it explicitly. An unconfirmed write, missing receipt or protection gate is a stop/inspection reason, not permission to reset a run or restore an archive.
+6. Finish #189 only from actual post-deployment regular-run evidence and the operator's acceptance decision. Local success does not authorize activation, restoration, migration, repair, merge or deployment.

@@ -146,6 +146,50 @@ function et_sms_deletion_evidence(): void
         catch (RuntimeException $error) { $reason = $error->getMessage(); }
         et_check($reason === 'sms_deletion_audit_changed' && $ids === [20],
             'A changed run manifest stops a resumed page before another original can be accepted');
+
+        $wpdb->pdo->exec('DELETE FROM ' . $runs->get_table_name());
+        $many = [];
+        foreach (range(1001, 1128) as $id) {
+            $many[] = ['batch_id'=>'cached-' . $id, 'group'=>$group, 'ids'=>[$id]];
+        }
+        $cachedRunId = "cached-192%s'quoted";
+        $cachedId = $runs->create_run(array_replace($run, ['run_id'=>$cachedRunId, 'deleted_rows'=>128,
+            'gate_results_json'=>['deleted_batches'=>$many]]));
+        $manifestBytes = strlen(json_encode(['deleted_batches'=>$many]));
+        $history = new Kiwi_Retention_Sms_Deletion_Evidence();
+        $cursor = []; $ids = []; $wpdb->read_result_bytes = 0;
+        for ($page = 0; $page < 8; ++$page) { $history->visit_page($cursor, 4, $remember); }
+        et_check($ids === range(1001, 1032) && $wpdb->read_result_bytes < 2 * $manifestBytes,
+            'Repeated bounded visits do not transfer the unchanged complete deletion history again');
+
+        $reader->close();
+        $assignments = new Kiwi_Sms_Body_Variant_Service($config, new Kiwi_Sms_Body_Variant_Repository(), $reader);
+        $statistics = new Kiwi_Retention_Sms_Statistics($reader, $runs, Kiwi_Nth_Sms_Sale_Evidence::for_assignments($assignments));
+        $measurement = $statistics->new_measurement([
+            Kiwi_Retention_Sms_Statistics::group_id($group)=>['key'=>$group, 'eligible_rows'=>128],
+        ], ['percent'=>2, 'absolute'=>2], Kiwi_Retention_Sms_Statistics::current_group_schema());
+        $measurement['progress']['phase'] = 'evidence';
+        $measurement['progress']['audit_cursor'] = [];
+        $cost = $statistics->advance($measurement, 250);
+        et_check($cost <= 250 && $measurement['progress']['phase'] === 'orphans',
+            'The public statistics page uses its available evidence budget instead of stopping after four entries');
+
+        $wpdb->pdo->prepare('UPDATE ' . $runs->get_table_name() . ' SET gate_results_json=? WHERE id=?')
+            ->execute([json_encode(['deleted_batches'=>$many, 'unrelated_progress'=>'advanced']), $cachedId]);
+        $history->visit_page($cursor, 4, $remember);
+        et_check($ids === range(1001, 1036), 'Unrelated stored progress preserves the legacy manifest cursor signature');
+        $many[127]['ids'] = [0];
+        $wpdb->pdo->prepare('UPDATE ' . $runs->get_table_name() . ' SET gate_results_json=? WHERE id=?')
+            ->execute([json_encode(['deleted_batches'=>$many]), $cachedId]);
+        $reason = '';
+        try { $history->visit_page($cursor, 4, $remember); }
+        catch (RuntimeException $error) { $reason = $error->getMessage(); }
+        et_check($reason === 'sms_deletion_audit_changed' && $ids === range(1001, 1036),
+            'A changed unvisited manifest entry invalidates a cached continuation before another ID is delivered');
+        $fresh = []; $issues = [];
+        $history->visit_page($fresh, 4, $remember, $collect);
+        et_check($issues[$cachedRunId] === [[$group, 'sms_deletion_ids_invalid']],
+            'A fresh visit still validates malformed IDs outside the requested page');
         $wpdb->pdo->exec('DROP TABLE ' . $runs->get_table_name());
         $reason = '';
         try { $history->visit($visit, $collect); }

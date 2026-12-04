@@ -2,6 +2,9 @@
 
 Changes are listed by date (newest first). Only medium-impact or higher updates are included.
 
+2026-12-04:
+- [SMS retention continuation] Process multiple verified packages within one bounded worker, preserve resumable review phases after a missing event, wait without invalidating unchanged history on temporary archive-lock contention, and confirm the next SMS cron event. Bound repeated history transfer with an invocation-local validated cache and use the existing evidence-page allowance. Preserve the 500-ID package/lookup cap, frozen scope, current-row receipts and accepted tracking/statistics rules; add real-engine recovery and complete-volume validation. Merge, deployment and operational acceptance remain separate. (#192)
+
 2026-12-03:
 - [Handoff raw-context compaction] Add an explicit preview/apply WP-CLI artifact for one signed, bounded packet. Remove only device hints proven redundant with the seven dedicated columns, preserve retained JSON bytes, recheck current age/settings/archive ownership and report estimated versus confirmed byte savings. Keep rollout manual, require separate authorization after the production preview, and preserve existing archives and regular retention. (#134)
 

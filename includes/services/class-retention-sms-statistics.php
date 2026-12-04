@@ -102,7 +102,7 @@ class Kiwi_Retention_Sms_Statistics
             'progress' => ['phase' => $groups ? 'archive' : 'done', 'cursor' => 0, 'file' => 0, 'files' => null]];
     }
 
-    /** Advance the read-only examination by one bounded page and report the work consumed. */
+    /** Advance one read page; a negative cost means a transient wait without consuming that page. */
     public function advance(array &$state, int $limit): int
     {
         if (($state['progress']['phase'] ?? '') === 'done') { return 0; }
@@ -119,6 +119,9 @@ class Kiwi_Retention_Sms_Statistics
                     }
                     $state['progress']['archive_basis'] = $basis;
                 } catch (Throwable $error) {
+                    if ($error instanceof RuntimeException && $error->getMessage() === 'archive_lock_active') {
+                        return -1;
+                    }
                     $this->note($state, null, 'archive_history_unavailable');
                     $state['progress']['inventory_error'] = true;
                     $state['progress']['phase'] = 'measure';
@@ -325,13 +328,13 @@ class Kiwi_Retention_Sms_Statistics
         $incomplete = function (array $run, ?array $key, string $reason) use (&$state): void {
             $this->note($state, $key === null ? null : self::group_id($key), $reason);
         };
-        $done = $this->deletions->visit_page($state['progress']['audit_cursor'], min($limit, 4), $visit, $incomplete);
+        $done = $this->deletions->visit_page($state['progress']['audit_cursor'], $limit, $visit, $incomplete);
         if ($done) {
             $state['progress']['phase'] = 'orphans';
             $state['progress']['cursor'] = 0;
             unset($state['progress']['audit_cursor']);
         }
-        return min($limit, 4);
+        return $limit;
     }
 
     private function deletion_version_order(?array $copy, string $path, int $audit_id): ?int

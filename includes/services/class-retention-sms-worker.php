@@ -10,6 +10,7 @@ class Kiwi_Retention_Sms_Worker extends Kiwi_Retention_Sms_Worker_Support
 {
     private $statistics;
     private $snapshots;
+    private $archive_step_row_limit = null;
 
     public function __construct(Kiwi_Retention_Sms_Statistics $statistics, Kiwi_Config $config,
         Kiwi_Retention_Source_Registry $registry, Kiwi_Retention_Cleanup_Run_Repository $runs,
@@ -121,7 +122,11 @@ class Kiwi_Retention_Sms_Worker extends Kiwi_Retention_Sms_Worker_Support
             if (($state['version'] ?? 0) !== 1 || !isset($state['progress']['phase'], $state['groups'], $state['tolerance'])) {
                 throw new RuntimeException('sms_audit_invalid');
             }
-            if (empty($run['dry_run'])) { return $this->live_step($run, $state, $lock); }
+            if (empty($run['dry_run'])) {
+                return $run['worker_phase'] === 'sms_archive'
+                    ? $this->archive_with_budget($run, $state, $lock)
+                    : $this->live_step($run, $state, $lock);
+            }
             $done = $this->measure($state);
             $update = ['gate_results_json' => $state, 'worker_runs' => (int) $run['worker_runs'] + 1,
                 'worker_last_finished_at' => $this->current_time_mysql(), 'status' => $done ? 'completed' : 'running',
@@ -159,12 +164,46 @@ class Kiwi_Retention_Sms_Worker extends Kiwi_Retention_Sms_Worker_Support
         }
     }
 
+    /** Advance guarded package steps within a conservative row-action budget. */
+    private function archive_with_budget(array &$run, array &$state, string $lock): array
+    {
+        $remaining = $this->config->get_retention_worker_row_limit();
+        $deadline = microtime(true) + $this->config->get_retention_worker_time_limit_seconds();
+        $result = $this->scheduled($run);
+        try {
+            do {
+                $this->archive_step_row_limit = min(500, $remaining);
+                $result = $this->live_step($run, $state, $lock);
+                if (empty($result['success']) || !empty($result['error_code']) || empty($result['schedule_worker'])) {
+                    return $result;
+                }
+                $fresh = $this->run_repository->find_run_by_id((int) $run['id']);
+                if (!$fresh || $this->archive_scope($fresh) !== $this->archive_scope($run)
+                    || (int) $fresh['dry_run'] !== 0 || (int) $fresh['enabled'] !== 1) {
+                    return $this->audit_wait($run);
+                }
+                $archived = (int) $fresh['archived_rows'] - (int) $run['archived_rows'];
+                $deleted = (int) $fresh['deleted_rows'] - (int) $run['deleted_rows'];
+                if ($archived < 0 || $deleted < 0) { return $this->audit_wait($run); }
+                $remaining -= $archived + $deleted;
+                if ($archived + $deleted === 0 || $remaining <= 0 || microtime(true) >= $deadline
+                    || $fresh['finished_at'] !== null || $fresh['worker_phase'] !== 'sms_archive') {
+                    return $result;
+                }
+                $run = $fresh;
+                $state = json_decode($fresh['gate_results_json'], true, 512, JSON_THROW_ON_ERROR);
+            } while ($remaining > 0 && microtime(true) < $deadline);
+        } finally { $this->archive_step_row_limit = null; }
+        return $result;
+    }
+
     private function measure(array &$state): bool
     {
         $remaining = $this->config->get_retention_worker_row_limit();
         $deadline = microtime(true) + $this->config->get_retention_worker_time_limit_seconds();
         do {
             $cost = $this->statistics->advance($state, min(250, $remaining));
+            if ($cost < 0) { return false; }
             $remaining -= max(1, $cost);
         } while ($state['progress']['phase'] !== 'done' && $remaining > 0 && microtime(true) < $deadline);
         return $state['progress']['phase'] === 'done';
@@ -234,6 +273,8 @@ class Kiwi_Retention_Sms_Worker extends Kiwi_Retention_Sms_Worker_Support
         } finally {
             if ($held_handles === null) { $this->release_archives($handles); }
         }
+        // A busy reader/writer has not proved a changed inventory. Compare its basis after waiting.
+        if ($blocked === 'archive_lock_active') { return $this->audit_wait($run, $blocked); }
         if ($blocked !== null) { return $this->wait_for_inventory($run, $state, $blocked); }
         $added = array_diff($current, $required);
         if (isset($state['pending_archive']) || (int) $run['archived_rows'] > 0) {
@@ -452,7 +493,7 @@ class Kiwi_Retention_Sms_Worker extends Kiwi_Retention_Sms_Worker_Support
         }
         $batches = new Kiwi_Retention_Sms_Archive_Batches($this->config, $this->source_registry, $this->run_repository,
             $this->archive_service, $this->operational_event_service, $this->archive_lock, $this->corruption_safety_gate, $this->health_store);
-        $result = $batches->advance($run, min(500, $this->config->get_retention_worker_row_limit()), $lock);
+        $result = $batches->advance($run, min(500, $this->config->get_retention_worker_row_limit(), $this->archive_step_row_limit ?? PHP_INT_MAX), $lock);
         if ($result['status'] === 'recheck' || !empty($result['history_blocked'])) {
             $fresh = $this->run_repository->find_run_by_id((int) $run['id']);
             if (!$fresh || $fresh['finished_at'] !== null || $fresh['worker_phase'] !== 'sms_archive') { return $this->audit_wait($run); }

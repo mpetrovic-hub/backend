@@ -2,7 +2,14 @@
 
 // Standalone real-engine checks. Credentials stay in a private local file.
 // PHPRC must enable PDO mysql/sqlite and be inherited by the child processes.
-define('ABSPATH', dirname(__DIR__) . '/');
+$test_code_root = getenv('KIWI_RETENTION_TEST_CODE_ROOT');
+if (is_string($test_code_root) && $test_code_root !== '') {
+    $test_code_root = realpath($test_code_root);
+    if ($test_code_root === false || !is_dir($test_code_root . '/includes')) {
+        throw new RuntimeException('Invalid explicit test code snapshot');
+    }
+} else { $test_code_root = dirname(__DIR__); }
+define('ABSPATH', $test_code_root . '/');
 define('ARRAY_A', 'ARRAY_A');
 define('MINUTE_IN_SECONDS', 60);
 define('DAY_IN_SECONDS', 86400);
@@ -28,6 +35,10 @@ function wp_next_scheduled($hook, $args = [])
 }
 function wp_schedule_single_event($timestamp, $hook, $args = []): bool
 {
+    if (($GLOBALS['retention_test_schedule_failures'] ?? 0) > 0) {
+        --$GLOBALS['retention_test_schedule_failures'];
+        return false;
+    }
     $GLOBALS['engagement_test_cron'][] = ['time' => $timestamp, 'hook' => $hook, 'args' => $args];
     return true;
 }
@@ -83,6 +94,7 @@ final class Engagement_Test_Wpdb
     public $pdo;
     public $fail_audit_once = false;
     public $queries = [];
+    public $read_result_bytes = 0;
     public $maximum_limit = 0;
     public $source_page_delay_us = 0;
     public $last_failure_code = 0;
@@ -145,7 +157,15 @@ final class Engagement_Test_Wpdb
         if ($this->fail_summary_reads && strpos($sql, 'SELECT id,page_loaded_sessions') === 0) {
             $this->last_error = 'controlled_fixture_read_failure'; return [];
         }
-        try { return $this->pdo->query($sql)->fetchAll(PDO::FETCH_ASSOC); }
+        try {
+            $rows = $this->pdo->query($sql)->fetchAll(PDO::FETCH_ASSOC);
+            foreach ($rows as $row) {
+                foreach ($row as $value) {
+                    if (is_string($value)) { $this->read_result_bytes += strlen($value); }
+                }
+            }
+            return $rows;
+        }
         catch (Throwable $error) { $this->last_error = 'controlled_fixture_read_failure'; return []; }
     }
     public function get_row(string $sql, $output = ARRAY_A): ?array { $rows = $this->get_results($sql); return $rows[0] ?? null; }
@@ -1763,6 +1783,24 @@ if (in_array($argv[1] ?? '', ['--writer', '--sms-sale-writer', '--sms-correction
     echo "writer_complete\n";
     exit;
 }
+if (($argv[1] ?? '') === '--sms-scale-child') {
+    $database = getenv('KIWI_RETENTION_TEST_DATABASE');
+    if (preg_match('/^codex_test_72_[a-z0-9_]+$/D', (string) $database) !== 1) {
+        throw new RuntimeException('Invalid private SMS scale database');
+    }
+    $wpdb = new Engagement_Test_Wpdb(et_connection($settings, $database));
+    require __DIR__ . '/retention-sms-scale-child.php';
+    exit;
+}
+if (($argv[1] ?? '') === '--sms-throughput-resume') {
+    $database = getenv('KIWI_RETENTION_TEST_DATABASE');
+    if (preg_match('/^codex_test_72_[a-z0-9_]+$/D', (string) $database) !== 1) {
+        throw new RuntimeException('Invalid private SMS resume fixture');
+    }
+    $wpdb = new Engagement_Test_Wpdb(et_connection($settings, $database));
+    require __DIR__ . '/retention-sms-throughput-engine.php';
+    exit;
+}
 if (($argv[1] ?? '') === '--resume-existing') {
     $database = getenv('KIWI_RETENTION_TEST_DATABASE');
     $root = getenv('KIWI_RETENTION_TEST_ARCHIVE_ROOT');
@@ -1800,6 +1838,14 @@ $admin->exec('CREATE DATABASE ' . $database . ' CHARACTER SET utf8mb4 COLLATE ut
 $wpdb = new Engagement_Test_Wpdb(et_connection($settings, $database));
 $other = et_connection($settings, $database);
 try {
+    if (($argv[1] ?? '') === '--sms-scale') {
+        require __DIR__ . '/retention-sms-scale-engine.php';
+        return;
+    }
+    if (($argv[1] ?? '') === '--sms-throughput') {
+        require __DIR__ . '/retention-sms-throughput-engine.php';
+        return;
+    }
     if (in_array('--sms-correction', $argv, true)) {
         require __DIR__ . '/retention-sms-correction-engine.php';
         return;
@@ -1809,7 +1855,7 @@ try {
         return;
     }
     if (in_array($argv[1] ?? '', ['--sms-live', '--sms-group-incidents', '--sms-live-binary', '--sms-live-ci', '--sms-live-mixed-binary',
-        '--sms-live-mixed-ci', '--sms-live-schema-change', '--sms-live-delete-schema-change', '--sms-inventory'], true)) {
+        '--sms-live-mixed-ci', '--sms-live-schema-change', '--sms-live-delete-schema-change', '--sms-inventory', '--sms-recovery', '--sms-scheduling'], true)) {
         require __DIR__ . '/retention-sms-live-engine.php';
         return;
     }

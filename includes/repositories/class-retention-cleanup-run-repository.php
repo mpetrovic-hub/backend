@@ -397,6 +397,10 @@ class Kiwi_Retention_Cleanup_Run_Repository
         $stale_after_minutes = max(1, $stale_after_minutes);
         $now = $this->current_time_mysql();
         $resumable_worker_phases = [
+            'sms_statistics',
+            'sms_recheck',
+            'sms_remeasure',
+            'sms_correction',
             'sms_archive',
             'engagement_preparing',
             'engagement_archive',

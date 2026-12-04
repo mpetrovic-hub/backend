@@ -75,6 +75,44 @@ $summary = $wpdb->prefix . 'kiwi_sms_body_variant_summary';
 $deleting = str_starts_with($case, 'delete') || $case === 'publication-delete';
 $initialActual = $deleting || str_starts_with($case, 'targeted') ? 5 : 0;
 $wpdb->insert($summary, $groupKey + ['created_at'=>'2025-01-01', 'updated_at'=>'2025-01-01', 'assignments'=>$initialActual]);
+if (in_array($case, ['busy', 'busy-changed', 'page-busy'], true)) {
+    $run = $until($start(), $case === 'page-busy' ? 'sms_remeasure' : 'sms_archive');
+    $before = $runs->find_run_by_id((int) $run['id']);
+    $beforeSummary = $wpdb->get_results('SELECT * FROM ' . $summary . ' ORDER BY id');
+    $held = null;
+    if ($case === 'page-busy') {
+        $acquisitions = 0;
+        $generationLock->before_acquire = static function (string $path) use (&$held, &$acquisitions, $generationLock, $oldPath): void {
+            if ($path !== $oldPath || ++$acquisitions !== 2) { return; }
+            $generationLock->before_acquire = null;
+            $held = fopen($oldPath . '.lock', 'rb');
+            if (!flock($held, LOCK_EX | LOCK_NB)) { throw new RuntimeException('Fixture lock unavailable'); }
+        };
+    } else {
+        $held = fopen($oldPath . '.lock', 'rb');
+        if (!flock($held, LOCK_EX | LOCK_NB)) { throw new RuntimeException('Fixture lock unavailable'); }
+    }
+    try { $waiting = $step($run); }
+    finally {
+        if (is_resource($held)) { flock($held, LOCK_UN); fclose($held); }
+        $generationLock->before_acquire = null;
+    }
+    et_check($waiting['gate_results_json'] === $before['gate_results_json']
+        && (int) $waiting['archived_rows'] === (int) $before['archived_rows']
+        && (int) $waiting['deleted_rows'] === (int) $before['deleted_rows']
+        && $wpdb->get_results('SELECT * FROM ' . $summary . ' ORDER BY id') === $beforeSummary,
+        'An occupied archive preserves the confirmed SMS finding and all counters: ' . $case);
+    if ($case === 'busy-changed') {
+        $sqlite = new PDO('sqlite:' . $oldPath);
+        $sqlite->exec("UPDATE {$source['source_table']} SET seed='changed-after-wait' WHERE id=1");
+        $sqlite = null;
+    }
+    $after = $step($waiting);
+    et_check(($case === 'busy-changed') === ($after['worker_phase'] === 'sms_recheck')
+        && strpos($after['gate_results_json'], 'archive_history_unavailable') === false,
+        'A released lock restarts the SMS review only when its archive basis really changed: ' . $case);
+    return;
+}
 if (str_starts_with($case, 'targeted')) {
     $secondGroup = array_replace($groupKey, ['allocation_version'=>'second']);
     $wpdb->insert($summary, $secondGroup + ['created_at'=>'2025-01-01', 'updated_at'=>'2025-01-01', 'assignments'=>5]);
