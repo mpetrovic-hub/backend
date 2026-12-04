@@ -78,10 +78,10 @@
     "semantic_hash": "8f5a66cfbd6d75e9123f7b11fbdb1ef2"
   },
   "includes/http/class-landing-page-router.php": {
-    "mtime": 1784023586.4001274,
-    "seen": 1796124452.1345184,
-    "ast_hash": "eb06526952fa8d81679bdd664600d4aa",
-    "semantic_hash": "eb06526952fa8d81679bdd664600d4aa"
+    "mtime": 1796374928.0170329,
+    "seen": 1796376132.8373268,
+    "ast_hash": "49328d07d5cf1ecd93e3cbb0f6083167",
+    "semantic_hash": "49328d07d5cf1ecd93e3cbb0f6083167"
   },
   "includes/http/class-nth-rest-routes.php": {
     "mtime": 1775739701.0481691,
@@ -114,10 +114,10 @@
     "semantic_hash": "d41d8cd98f00b204e9800998ecf8427e"
   },
   "includes/landing-pages/class-landing-page-registry.php": {
-    "mtime": 1777104781.4119391,
-    "seen": 1796124452.1345222,
-    "ast_hash": "ed2a724d7b19e138d192cdc9aff2985c",
-    "semantic_hash": "ed2a724d7b19e138d192cdc9aff2985c"
+    "mtime": 1796374928.0210323,
+    "seen": 1796376132.8373349,
+    "ast_hash": "9e38f8e42eacc539f3118ba0393ef9d5",
+    "semantic_hash": "9e38f8e42eacc539f3118ba0393ef9d5"
   },
   "includes/providers/class-routed-operator-lookup-provider.php": {
     "mtime": 1774520571.8799634,
@@ -546,58 +546,58 @@
     "semantic_hash": "6a39e0e585fd4e4d0a75387ef78b9631"
   },
   "landing-pages/lp2-fr/integration.php": {
-    "mtime": 1784023586.4011273,
-    "seen": 1796124452.134582,
-    "ast_hash": "4bc8ddffaedb65e13381fe35dcf892b7",
-    "semantic_hash": "4bc8ddffaedb65e13381fe35dcf892b7"
+    "mtime": 1796374928.0250323,
+    "seen": 1796376132.8374653,
+    "ast_hash": "39364ab8d4bd2cfc5746adc1b741c9b8",
+    "semantic_hash": "39364ab8d4bd2cfc5746adc1b741c9b8"
   },
   "landing-pages/lp3-fr/integration.php": {
-    "mtime": 1784023586.4011273,
-    "seen": 1796124452.1345825,
-    "ast_hash": "7ab5f56c8b89bea169eed3cc804c684f",
-    "semantic_hash": "7ab5f56c8b89bea169eed3cc804c684f"
+    "mtime": 1796374928.029034,
+    "seen": 1796376132.8374665,
+    "ast_hash": "2fd1b03ca80ff290446091511b07d41a",
+    "semantic_hash": "2fd1b03ca80ff290446091511b07d41a"
   },
   "landing-pages/lp4-fr-img-preload-responsive-test/integration.php": {
-    "mtime": 1784023586.4021306,
-    "seen": 1796124452.1345832,
-    "ast_hash": "a3b2ed1e62d5f8036e580541f2a3c65c",
-    "semantic_hash": "a3b2ed1e62d5f8036e580541f2a3c65c"
+    "mtime": 1796374928.0330317,
+    "seen": 1796376132.8374674,
+    "ast_hash": "8e34f288604daa48c8e10bd3c443097b",
+    "semantic_hash": "8e34f288604daa48c8e10bd3c443097b"
   },
   "landing-pages/lp4-fr/integration.php": {
-    "mtime": 1784023586.4031284,
-    "seen": 1796124452.1345837,
-    "ast_hash": "05f8d255b743f59bcbdc477411686796",
-    "semantic_hash": "05f8d255b743f59bcbdc477411686796"
+    "mtime": 1796374928.0370307,
+    "seen": 1796376132.8374686,
+    "ast_hash": "12f549aa1ed81a24f489bc5a19eb2569",
+    "semantic_hash": "12f549aa1ed81a24f489bc5a19eb2569"
   },
   "landing-pages/lp5-fr-v2/integration.php": {
-    "mtime": 1784023586.4041278,
-    "seen": 1796124452.1345844,
-    "ast_hash": "2ab4d5ddfa5302306eb0e3be140abe34",
-    "semantic_hash": "2ab4d5ddfa5302306eb0e3be140abe34"
+    "mtime": 1796374928.0410306,
+    "seen": 1796376132.8374696,
+    "ast_hash": "89f43c2e1967c3ea052225ed9ca3af96",
+    "semantic_hash": "89f43c2e1967c3ea052225ed9ca3af96"
   },
   "landing-pages/lp5-fr/integration.php": {
-    "mtime": 1784023586.4041278,
-    "seen": 1796124452.134585,
-    "ast_hash": "85ec5eb10c96efd6c28f659ff6216138",
-    "semantic_hash": "85ec5eb10c96efd6c28f659ff6216138"
+    "mtime": 1796374928.0450306,
+    "seen": 1796376132.8374708,
+    "ast_hash": "e07e945f23c06318fa33ae48ba543450",
+    "semantic_hash": "e07e945f23c06318fa33ae48ba543450"
   },
   "landing-pages/lp6-fr-v2/integration.php": {
-    "mtime": 1784023586.4051273,
-    "seen": 1796124452.1345856,
-    "ast_hash": "4bc9745fe07c228454075588328a1914",
-    "semantic_hash": "4bc9745fe07c228454075588328a1914"
+    "mtime": 1796374928.0500302,
+    "seen": 1796376132.8374717,
+    "ast_hash": "33d8756be96fce1e4b91c0cc1d2074db",
+    "semantic_hash": "33d8756be96fce1e4b91c0cc1d2074db"
   },
   "landing-pages/lp6-fr/integration.php": {
-    "mtime": 1784023586.406127,
-    "seen": 1796124452.134586,
-    "ast_hash": "a74de42bfa9c988df2e6a520912fb32c",
-    "semantic_hash": "a74de42bfa9c988df2e6a520912fb32c"
+    "mtime": 1796374928.0550303,
+    "seen": 1796376132.8374724,
+    "ast_hash": "9563f551d7a1ed57b902f79b49eb436d",
+    "semantic_hash": "9563f551d7a1ed57b902f79b49eb436d"
   },
   "tests/run-tests.php": {
-    "mtime": 1796123788.90156,
-    "seen": 1796124452.134624,
-    "ast_hash": "b4e831f1952d33636c74624f8b031849",
-    "semantic_hash": "b4e831f1952d33636c74624f8b031849"
+    "mtime": 1796374928.0750315,
+    "seen": 1796376132.837549,
+    "ast_hash": "dfa663a33a43a0318d88999ad1e95144",
+    "semantic_hash": "dfa663a33a43a0318d88999ad1e95144"
   },
   ".github/ISSUE_TEMPLATE/codex-quick-task.md": {
     "mtime": 1784827482.470439,
@@ -618,10 +618,10 @@
     "semantic_hash": "3f947c2b69ad7a68bc55579c293b22aa"
   },
   "CHANGELOG.md": {
-    "mtime": 1796123788.6476388,
-    "seen": 1796124452.1346443,
-    "ast_hash": "14c00f3ac0bf0dd546d2f8763f440052",
-    "semantic_hash": "14c00f3ac0bf0dd546d2f8763f440052"
+    "mtime": 1796374927.9975193,
+    "seen": 1796376132.837592,
+    "ast_hash": "614d21381b2ac86d1ffe303755c2ba83",
+    "semantic_hash": "614d21381b2ac86d1ffe303755c2ba83"
   },
   "GLOSSARY.md": {
     "mtime": 1795275531.5481062,
@@ -654,10 +654,10 @@
     "semantic_hash": "b084079055fb5e455037974260289bdb"
   },
   "docs/architecture/landing-page-architecture.md": {
-    "mtime": 1784028578.3080378,
-    "seen": 1796124452.1346514,
-    "ast_hash": "d04c833541a71288d5d987956cef5f01",
-    "semantic_hash": "d04c833541a71288d5d987956cef5f01"
+    "mtime": 1796374928.002523,
+    "seen": 1796376132.8376098,
+    "ast_hash": "0896ba49b468d3082a48ca706881ff2e",
+    "semantic_hash": "0896ba49b468d3082a48ca706881ff2e"
   },
   "docs/integrations/dimoco/general-api-dimoco.md": {
     "mtime": 1783505664.1172328,
@@ -912,10 +912,10 @@
     "semantic_hash": "ce1e25b0576b404121315e2b34b111db"
   },
   "docs/operations/landing-page-runtime.md": {
-    "mtime": 1784028578.3100371,
-    "seen": 1796124452.1346645,
-    "ast_hash": "a9171e6fe218f27c830439161018db5e",
-    "semantic_hash": "a9171e6fe218f27c830439161018db5e"
+    "mtime": 1796374928.007524,
+    "seen": 1796376132.8376377,
+    "ast_hash": "a0cca8909ef4e21a10e655dd6324c19e",
+    "semantic_hash": "a0cca8909ef4e21a10e655dd6324c19e"
   },
   "docs/operations/operational-events-runbook.md": {
     "mtime": 1790670102.9162467,
@@ -930,10 +930,10 @@
     "semantic_hash": "31af669f39e5268c56fa745114c8e8ff"
   },
   "docs/operations/retention-runbook.md": {
-    "mtime": 1796123788.6738763,
-    "seen": 1796124452.1346662,
-    "ast_hash": "89ff6abd943e0a3a6ac5be09c0554f45",
-    "semantic_hash": "89ff6abd943e0a3a6ac5be09c0554f45"
+    "mtime": 1796374928.0125237,
+    "seen": 1796376132.8376412,
+    "ast_hash": "8f478a9076b1d44a98b26b986ed446ed",
+    "semantic_hash": "8f478a9076b1d44a98b26b986ed446ed"
   },
   "includes/core/class-database-table-names.php": {
     "mtime": 1787652299.1360393,
@@ -1624,5 +1624,47 @@
     "seen": 1796124452.1346314,
     "ast_hash": "dd387992d4cbeefb4aa7c9b49680857a",
     "semantic_hash": "dd387992d4cbeefb4aa7c9b49680857a"
+  },
+  "tests/fixtures/handoff-compaction-archive-interruption.php": {
+    "mtime": 1796374928.059031,
+    "seen": 1796376132.8375,
+    "ast_hash": "d1e3d12feb127906a7e31d2c89646287",
+    "semantic_hash": "d1e3d12feb127906a7e31d2c89646287"
+  },
+  "tests/handoff-compaction-wp-engine.php": {
+    "mtime": 1796374928.0640318,
+    "seen": 1796376132.8375137,
+    "ast_hash": "b88cb4f076cfb59a84f41d6a6e87e68c",
+    "semantic_hash": "b88cb4f076cfb59a84f41d6a6e87e68c"
+  },
+  "tests/handoff-raw-context-compaction-tests.php": {
+    "mtime": 1796374928.0680306,
+    "seen": 1796376132.8375146,
+    "ast_hash": "c1f4b489b2f226e30b1b940c620c0eb2",
+    "semantic_hash": "c1f4b489b2f226e30b1b940c620c0eb2"
+  },
+  "tools/database/class-handoff-raw-context-compaction-service.php": {
+    "mtime": 1796374928.0800312,
+    "seen": 1796376132.837563,
+    "ast_hash": "4951fc66a3743994bf46a076bd460912",
+    "semantic_hash": "4951fc66a3743994bf46a076bd460912"
+  },
+  "tools/database/class-handoff-raw-context-compactor.php": {
+    "mtime": 1796374928.0850341,
+    "seen": 1796376132.8375642,
+    "ast_hash": "d6a9d697771b7e3c23c8bb149f15253f",
+    "semantic_hash": "d6a9d697771b7e3c23c8bb149f15253f"
+  },
+  "tools/database/kiwi-handoff-raw-context-compaction.php": {
+    "mtime": 1796374928.0900314,
+    "seen": 1796376132.8375714,
+    "ast_hash": "1b900700ee5e3e7de1954d9f17b6654e",
+    "semantic_hash": "1b900700ee5e3e7de1954d9f17b6654e"
+  },
+  "PLANUNG-134-Handoff-Kompaktierung.md": {
+    "mtime": 1796313986.7459364,
+    "seen": 1796376132.8375967,
+    "ast_hash": "92337a3c422a041c6b4a90515e595e9c",
+    "semantic_hash": "92337a3c422a041c6b4a90515e595e9c"
   }
 }
