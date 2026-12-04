@@ -14,7 +14,11 @@ register_shutdown_function(static function () use ($root): void {
     if (is_dir($root)) { rmdir($root); }
 });
 define('KIWI_RETENTION_ARCHIVE_ROOT', $root);
-define('KIWI_RETENTION_WORKER_ROW_LIMIT', ($argv[2] ?? '') === 'targeted-fast' ? 100 : 3);
+// Keep the existing fault injection after a committed copy, even when one call can also delete.
+$copyBoundary = ($argv[1] ?? '') === '--sms-live-delete-schema-change' ? 2
+    : ((($argv[1] ?? '') === '--sms-inventory'
+        && (str_starts_with($argv[2] ?? '', 'delete') || ($argv[2] ?? '') === 'publication-delete')) ? 1 : null);
+define('KIWI_RETENTION_WORKER_ROW_LIMIT', $copyBoundary ?? (($argv[2] ?? '') === 'targeted-fast' ? 100 : 3));
 $key = Kiwi_Retention_Source_Registry::SOURCE_SMS_BODY_VARIANT_ASSIGNMENTS;
 $source = Kiwi_Retention_Source_Registry::sms_body_variant_assignments();
 $originals = new Kiwi_Sms_Body_Variant_Repository();
@@ -54,6 +58,14 @@ if (($argv[1] ?? '') === '--sms-group-incidents') {
 }
 if (($argv[1] ?? '') === '--sms-inventory') {
     require __DIR__ . '/retention-sms-inventory-engine.php';
+    return;
+}
+if (($argv[1] ?? '') === '--sms-recovery') {
+    require __DIR__ . '/retention-sms-recovery-engine.php';
+    return;
+}
+if (($argv[1] ?? '') === '--sms-scheduling') {
+    require __DIR__ . '/retention-sms-scheduling-engine.php';
     return;
 }
 if (in_array($argv[1] ?? '', ['--sms-live-binary', '--sms-live-ci', '--sms-live-mixed-binary', '--sms-live-mixed-ci',

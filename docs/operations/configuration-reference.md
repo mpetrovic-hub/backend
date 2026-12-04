@@ -125,6 +125,8 @@ Saved per-source settings are not overwritten when defaults change. Every source
   - maximum source rows archived per worker invocation
   - default: `50000`
   - minimum: `1`
+  - in the SMS archive/delete phase, each confirmed copied or deleted row consumes one action; a copy followed by its delete consumes two, so a `750` allowance can copy `500` and delete `250`
+  - SMS statistics charge the existing phase-specific logical items (original IDs, groups, or grouped deletion-manifest entries); this is not a bound on rows scanned by an aggregate SQL query
 - `KIWI_RETENTION_WORKER_TIME_LIMIT_SECONDS`
   - soft per-invocation worker time budget
   - default: `60`

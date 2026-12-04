@@ -409,6 +409,7 @@ class Kiwi_Plugin
                 (int) ($result['reschedule_delay_seconds'] ?? 0),
                 $source_key
             );
+            $result = $this->confirm_retention_cleanup_worker_schedule($result, $source_key);
         }
 
         $message = !empty($result['success'])
@@ -433,12 +434,12 @@ class Kiwi_Plugin
         $result = $this->build_retention_cleanup_service()->run_source($source_key, $triggered_by);
 
         if (!empty($result['schedule_worker']) || !empty($result['reschedule_worker'])) {
+            $retry_context = ($result['retry_source'] ?? false) === true
+                ? ['retry_source' => true, 'triggered_by' => (string) ($result['triggered_by'] ?? $triggered_by)] : [];
             $this->schedule_retention_cleanup_worker(
-                (int) ($result['reschedule_delay_seconds'] ?? 0),
-                $source_key,
-                ($result['retry_source'] ?? false) === true
-                    ? ['retry_source' => true, 'triggered_by' => (string) ($result['triggered_by'] ?? $triggered_by)] : []
+                (int) ($result['reschedule_delay_seconds'] ?? 0), $source_key, $retry_context
             );
+            $result = $this->confirm_retention_cleanup_worker_schedule($result, $source_key, $retry_context);
         }
 
         $message = !empty($result['success'])
@@ -1231,6 +1232,33 @@ TEXT;
         );
     }
 
+    private function retention_cleanup_worker_args(string $source_key, array $retry_context): array
+    {
+        $hook_args = [$source_key];
+        if (in_array($source_key, [Kiwi_Retention_Source_Registry::SOURCE_LANDING_SESSION_ENGAGEMENTS,
+            Kiwi_Retention_Source_Registry::SOURCE_SMS_BODY_VARIANT_ASSIGNMENTS], true)
+            && ($retry_context['retry_source'] ?? false) === true
+            && in_array($retry_context['triggered_by'] ?? null, ['cron', 'manual', 'wp_cli'], true)
+        ) {
+            $hook_args[] = ['retry_source' => true, 'triggered_by' => $retry_context['triggered_by']];
+        }
+        return $hook_args;
+    }
+
+    /** Confirm SMS continuation without changing another source's scheduling behavior. */
+    private function confirm_retention_cleanup_worker_schedule(array $result, string $source_key, array $retry_context = []): array
+    {
+        if ($source_key !== Kiwi_Retention_Source_Registry::SOURCE_SMS_BODY_VARIANT_ASSIGNMENTS) { return $result; }
+        $args = $this->retention_cleanup_worker_args($source_key, $retry_context);
+        if (!function_exists('wp_next_scheduled') || wp_next_scheduled(self::RETENTION_CLEANUP_WORKER_HOOK, $args) === false) {
+            $result['success'] = false;
+            $result['scheduling_error_code'] = 'retention_worker_schedule_failed';
+            if (empty($result['error_code'])) { $result['error_code'] = 'retention_worker_schedule_failed'; }
+            $result['error_message'] = 'The next SMS retention worker could not be confirmed in WP-Cron.';
+        }
+        return $result;
+    }
+
     protected function schedule_retention_cleanup_worker(int $delay_seconds = 0, string $source_key = '', array $retry_context = []): bool
     {
         if (!function_exists('wp_schedule_single_event')) {
@@ -1241,14 +1269,7 @@ TEXT;
         if ($source_key === '') {
             $source_key = Kiwi_Retention_Source_Registry::SOURCE_LANDING_PAGE_SESSIONS;
         }
-        $hook_args = [$source_key];
-        if (in_array($source_key, [Kiwi_Retention_Source_Registry::SOURCE_LANDING_SESSION_ENGAGEMENTS,
-            Kiwi_Retention_Source_Registry::SOURCE_SMS_BODY_VARIANT_ASSIGNMENTS], true)
-            && ($retry_context['retry_source'] ?? false) === true
-            && in_array($retry_context['triggered_by'] ?? null, ['cron', 'manual', 'wp_cli'], true)
-        ) {
-            $hook_args[] = ['retry_source' => true, 'triggered_by' => $retry_context['triggered_by']];
-        }
+        $hook_args = $this->retention_cleanup_worker_args($source_key, $retry_context);
 
         if (function_exists('wp_next_scheduled')) {
             if ($source_key === Kiwi_Retention_Source_Registry::SOURCE_LANDING_PAGE_SESSIONS

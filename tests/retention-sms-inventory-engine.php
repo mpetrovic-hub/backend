@@ -73,8 +73,52 @@ $archive->archive_snapshot_batch($source, $history, '2026-07-14 00:00:00', 'inve
 $wpdb->query('DELETE FROM ' . $source['source_table'] . ' WHERE id<10');
 $summary = $wpdb->prefix . 'kiwi_sms_body_variant_summary';
 $deleting = str_starts_with($case, 'delete') || $case === 'publication-delete';
-$initialActual = $deleting || str_starts_with($case, 'targeted') ? 5 : 0;
+$busyCase = in_array($case, ['busy', 'busy-changed', 'page-busy', 'correction-busy', 'package-busy'], true);
+$initialActual = $deleting || str_starts_with($case, 'targeted') || $busyCase ? 5 : 0;
 $wpdb->insert($summary, $groupKey + ['created_at'=>'2025-01-01', 'updated_at'=>'2025-01-01', 'assignments'=>$initialActual]);
+if ($busyCase) {
+    $phase = $case === 'correction-busy' ? 'sms_correction' : ($case === 'page-busy' ? 'sms_remeasure' : 'sms_archive');
+    $run = $until($start(), $phase);
+    $before = $runs->find_run_by_id((int) $run['id']);
+    $beforeSummary = $wpdb->get_results('SELECT * FROM ' . $summary . ' ORDER BY id');
+    $held = null;
+    if (in_array($case, ['page-busy', 'correction-busy', 'package-busy'], true)) {
+        $acquisitions = 0;
+        $generationLock->before_acquire = static function (string $path) use (&$held, &$acquisitions, $generationLock, $oldPath): void {
+            if ($path !== $oldPath || ++$acquisitions !== 2) { return; }
+            $generationLock->before_acquire = null;
+            $held = fopen($oldPath . '.lock', 'rb');
+            if (!flock($held, LOCK_EX | LOCK_NB)) { throw new RuntimeException('Fixture lock unavailable'); }
+        };
+    } else {
+        $held = fopen($oldPath . '.lock', 'rb');
+        if (!flock($held, LOCK_EX | LOCK_NB)) { throw new RuntimeException('Fixture lock unavailable'); }
+    }
+    try { $waiting = $step($run); $wasHeld = is_resource($held); }
+    finally {
+        if (is_resource($held)) { flock($held, LOCK_UN); fclose($held); }
+        $generationLock->before_acquire = null;
+    }
+    $beforeFinding = json_decode($before['gate_results_json'], true);
+    $waitingFinding = json_decode($waiting['gate_results_json'], true);
+    // Completing a pending incident report is legitimate even if the following package must wait.
+    unset($beforeFinding['pending_group_events'], $waitingFinding['pending_group_events']);
+    et_check($wasHeld && $waitingFinding === $beforeFinding
+        && (int) $waiting['archived_rows'] === (int) $before['archived_rows']
+        && (int) $waiting['deleted_rows'] === (int) $before['deleted_rows']
+        && $wpdb->get_results('SELECT * FROM ' . $summary . ' ORDER BY id') === $beforeSummary,
+        'An occupied archive preserves the confirmed SMS finding and all counters: ' . $case);
+    if ($case === 'busy-changed') {
+        $sqlite = new PDO('sqlite:' . $oldPath);
+        $sqlite->exec("UPDATE {$source['source_table']} SET seed='changed-after-wait' WHERE id=1");
+        $sqlite = null;
+    }
+    $after = $step($waiting);
+    et_check(($case === 'busy-changed') === ($after['worker_phase'] === 'sms_recheck')
+        && strpos($after['gate_results_json'], 'archive_history_unavailable') === false,
+        'A released lock restarts the SMS review only when its archive basis really changed: ' . $case);
+    return;
+}
 if (str_starts_with($case, 'targeted')) {
     $secondGroup = array_replace($groupKey, ['allocation_version'=>'second']);
     $wpdb->insert($summary, $secondGroup + ['created_at'=>'2025-01-01', 'updated_at'=>'2025-01-01', 'assignments'=>5]);
