@@ -573,8 +573,9 @@ class Kiwi_Retention_Sms_Worker extends Kiwi_Retention_Sms_Worker_Support
         $this->capture_growth($run, 'after_cleanup');
         $stored = $this->store_progress($run, $state, 'completed', ['status' => 'completed',
             'gate_status' => $this->release_status($state['groups']), 'finished_at' => $this->current_time_mysql()]);
-        return $stored !== null ? ['success' => true, 'run_id' => $run['run_id'], 'status' => 'completed', 'worker_phase' => 'completed']
-            : $this->audit_wait($run);
+        if ($stored === null) { return $this->audit_wait($run); }
+        $this->record_timeout_recovery((int) $stored['id'], $stored, $stored['source_key']);
+        return ['success' => true, 'run_id' => $run['run_id'], 'status' => 'completed', 'worker_phase' => 'completed'];
     }
 
     private function release_status(array $groups): string
