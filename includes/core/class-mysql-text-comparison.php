@@ -24,7 +24,8 @@ final class Kiwi_Mysql_Text_Comparison
         if ($old && !$refresh) { return $old; }
         unset(self::$instances[$slot]);
         $current = new self($table, $columns, $require_unique);
-        return self::$instances[$slot] = $old && $old->fingerprint === $current->fingerprint ? $old : $current;
+        return self::$instances[$slot] = $old && $old->fingerprint === $current->fingerprint
+            && $old->definition_fingerprint === $current->definition_fingerprint ? $old : $current;
     }
 
     private function __construct(string $table, array $columns, bool $require_unique)
@@ -68,7 +69,11 @@ final class Kiwi_Mysql_Text_Comparison
         $this->definitions = $definitions;
         $meta = reset($rows);
         $this->fingerprint = hash('sha256', json_encode([$meta['database_name'], $meta['engine_version'], $table, $definitions], JSON_THROW_ON_ERROR));
-        $this->definition_fingerprint = hash('sha256', json_encode([$meta['database_name'], $table, $definitions], JSON_THROW_ON_ERROR));
+        $definition_contract = [];
+        foreach ($definitions as $column => $definition) {
+            $definition_contract[$column] = $definition + ['type' => $rows[$column]['field_type'], 'nullable' => $rows[$column]['nullable']];
+        }
+        $this->definition_fingerprint = hash('sha256', json_encode([$meta['database_name'], $table, $definition_contract], JSON_THROW_ON_ERROR));
     }
 
     private function verify_unique_key(string $table, array $columns): void

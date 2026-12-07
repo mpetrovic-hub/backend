@@ -21,9 +21,12 @@ php tests/retention-engagement-tests.php --sms-continuation web
 php tests/retention-engagement-tests.php --sms-heartbeat
 php tests/retention-engagement-tests.php --sms-version-recheck
 php tests/retention-engagement-tests.php --sms-version-recheck legacy-missing
+php tests/retention-engagement-tests.php --sms-version-recheck legacy-same
 php tests/retention-engagement-tests.php --sms-version-recheck weights
 php tests/retention-engagement-tests.php --sms-version-recheck unconfirmed
 php tests/retention-engagement-tests.php --sms-version-recheck unknown-phase
+php tests/retention-engagement-tests.php --sms-version-recheck definition-type
+php tests/retention-engagement-tests.php --sms-version-recheck definition-nullable
 php tests/retention-engagement-tests.php --sms-throughput version-in-loop
 php tests/retention-engagement-tests.php --sms-preview
 php tests/retention-engagement-tests.php --sms-inventory busy

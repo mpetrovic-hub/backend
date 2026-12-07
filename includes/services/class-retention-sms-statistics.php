@@ -67,7 +67,6 @@ class Kiwi_Retention_Sms_Statistics
             if (isset($state['group_definition_schema']) && $state['group_definition_schema'] !== $current['group_definition_schema']) {
                 throw new RuntimeException('sms_group_schema_changed');
             }
-            $state['group_definition_schema'] = $current['group_definition_schema'];
             return false;
         }
         if (($state['group_definition_schema'] ?? null) !== $current['group_definition_schema']) {
@@ -82,7 +81,10 @@ class Kiwi_Retention_Sms_Statistics
 
     public static function verify_group_schema(array $state): void
     {
-        if (!is_string($state['group_schema'] ?? null) || !hash_equals($state['group_schema'], self::current_group_schema())) {
+        $current = self::group_schema_context();
+        if (!is_string($state['group_schema'] ?? null) || !hash_equals($state['group_schema'], $current['group_schema'])
+            || (isset($state['group_definition_schema']) && $state['group_definition_schema'] !== $current['group_definition_schema'])
+        ) {
             throw new RuntimeException('sms_group_schema_changed');
         }
     }
