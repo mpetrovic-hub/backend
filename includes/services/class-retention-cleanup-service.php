@@ -1298,21 +1298,7 @@ class Kiwi_Retention_Cleanup_Service extends Kiwi_Retention_Worker_Support
         }
 
         $run_id = (string) ($result['run_id'] ?? '');
-        $this->operational_event_service->record_recovery([
-            'area' => 'retention',
-            'severity' => 'info',
-            'event_type' => 'retention_cleanup_timeout',
-            'correlation_key' => 'retention_' . $source_key,
-            'idempotency_key' => $run_id === '' ? '' : 'retention_recovered_' . $run_id,
-            'reference_type' => 'retention_cleanup_run',
-            'reference_id' => $run_id,
-            'message' => 'Retention cleanup completed successfully after an earlier stale run.',
-            'context' => [
-                'source_key' => $source_key,
-                'worker_phase' => (string) ($result['worker_phase'] ?? ''),
-                'audit_id' => $run_db_id,
-            ],
-        ]);
+        $this->record_timeout_recovery($run_db_id, $result, $source_key);
         $source = $this->source_registry->get($source_key);
         if (is_array($source) && ($source['coverage_gate_required'] ?? true) !== false) {
             $this->operational_event_service->record_recovery([

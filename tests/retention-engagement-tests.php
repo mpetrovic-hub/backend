@@ -1838,6 +1838,10 @@ $admin->exec('CREATE DATABASE ' . $database . ' CHARACTER SET utf8mb4 COLLATE ut
 $wpdb = new Engagement_Test_Wpdb(et_connection($settings, $database));
 $other = et_connection($settings, $database);
 try {
+    if (in_array('--sms-timeout-recovery', $argv, true)) {
+        require __DIR__ . '/retention-sms-timeout-recovery-engine.php';
+        return;
+    }
     if (($argv[1] ?? '') === '--sms-scale') {
         require __DIR__ . '/retention-sms-scale-engine.php';
         return;

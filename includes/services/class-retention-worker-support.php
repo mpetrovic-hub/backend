@@ -92,6 +92,31 @@ abstract class Kiwi_Retention_Worker_Support
         }
     }
 
+    /** Call only after a real completed/completed_noop final audit is confirmed persisted. */
+    protected function record_timeout_recovery(int $run_db_id, array $result, string $source_key): void
+    {
+        $run_id = (string) ($result['run_id'] ?? '');
+        try {
+            $this->operational_event_service->record_recovery([
+                'area' => 'retention',
+                'severity' => 'info',
+                'event_type' => 'retention_cleanup_timeout',
+                'correlation_key' => 'retention_' . $source_key,
+                'idempotency_key' => $run_id === '' ? '' : 'retention_recovered_' . $run_id,
+                'reference_type' => 'retention_cleanup_run',
+                'reference_id' => $run_id,
+                'message' => 'Retention cleanup completed successfully after an earlier stale run.',
+                'context' => [
+                    'source_key' => $source_key,
+                    'worker_phase' => (string) ($result['worker_phase'] ?? ''),
+                    'audit_id' => $run_db_id,
+                ],
+            ]);
+        } catch (Throwable $error) {
+            // A notification failure cannot invalidate a confirmed cleanup. A later real success retries it.
+        }
+    }
+
     protected function finish_run(int $run_db_id, array $result): array
     {
         $update = array_merge($result, [
