@@ -2,6 +2,9 @@
 
 Changes are listed by date (newest first). Only medium-impact or higher updates are included.
 
+2026-12-07:
+- [SMS retention recovery] Restore missing continuations from an open audit at the next ordinary WordPress cron bootstrap, confirm a start heartbeat before data work, and report bounded wait/failure reasons. Separate comparison definitions from the server release label so a proven label-only change forces a full safe group recheck with scope, baselines and receipts retained; unknown or materially changed checking bases remain blocked. Add real WordPress process-death and actual MariaDB-version transfer checks. Merge, deployment and operational acceptance remain separate. (#198)
+
 2026-12-04:
 - [SMS retention continuation] Process multiple verified packages within one bounded worker, preserve resumable review phases after a missing event, wait without invalidating unchanged history on temporary archive-lock contention, and confirm the next SMS cron event. Bound repeated history transfer with an invocation-local validated cache and use the existing evidence-page allowance. Preserve the 500-ID package/lookup cap, frozen scope, current-row receipts and accepted tracking/statistics rules; add real-engine recovery and complete-volume validation. Merge, deployment and operational acceptance remain separate. (#192)
 

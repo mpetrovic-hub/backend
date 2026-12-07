@@ -117,7 +117,12 @@ class Kiwi_Retention_Sms_Worker extends Kiwi_Retention_Sms_Worker_Support
             if (!$run) { return ['success' => true, 'status' => 'skipped', 'error_code' => 'no_open_run']; }
             $this->set_worker_lock($key);
             $worker_lock = true;
-            $checkpoint = $this->run_repository->checkpoint_for_stored_run($run);
+            $started = $this->persist_checkpoint($run, ['worker_last_started_at' => $this->current_time_mysql()]);
+            if ($started === null || !$this->run_repository->owns_source_creation_lock($key, $lock)) {
+                return $this->audit_wait($run, 'sms_start_audit_unconfirmed');
+            }
+            $run = $started;
+            unset($started);
             $state = json_decode($run['gate_results_json'], true, 512, JSON_THROW_ON_ERROR);
             if (($state['version'] ?? 0) !== 1 || !isset($state['progress']['phase'], $state['groups'], $state['tolerance'])) {
                 throw new RuntimeException('sms_audit_invalid');
@@ -127,6 +132,13 @@ class Kiwi_Retention_Sms_Worker extends Kiwi_Retention_Sms_Worker_Support
                     ? $this->archive_with_budget($run, $state, $lock)
                     : $this->live_step($run, $state, $lock);
             }
+            if ($run['worker_phase'] !== 'sms_statistics') { throw new RuntimeException('sms_phase_invalid'); }
+            if (Kiwi_Retention_Sms_Statistics::reconcile_group_schema($state)) {
+                $state = array_replace($state, $this->statistics->new_measurement($state['groups'], $state['tolerance'],
+                    $state['group_schema'], $state['group_definition_schema']));
+                return $this->continue_with($run, $state, 'sms_statistics', ['gate_status' => 'pending']);
+            }
+            $checkpoint = $this->run_repository->checkpoint_for_stored_run($run);
             $done = $this->measure($state);
             $update = ['gate_results_json' => $state, 'worker_runs' => (int) $run['worker_runs'] + 1,
                 'worker_last_finished_at' => $this->current_time_mysql(), 'status' => $done ? 'completed' : 'running',
@@ -149,11 +161,14 @@ class Kiwi_Retention_Sms_Worker extends Kiwi_Retention_Sms_Worker_Support
             if (empty($run['dry_run'])) {
                 // Preserve the evidence (including exact earlier deletions) even when its JSON cannot be decoded.
                 $reason = $error->getMessage() === 'sms_group_schema_changed' ? 'sms_group_schema_changed' : 'sms_run_evidence_failed';
+                $detail = $error instanceof RuntimeException && preg_match('/^[a-z][a-z0-9_]{0,100}$/D', $error->getMessage())
+                    ? $error->getMessage() : 'unclassified_evidence_error';
+                $message = 'The SMS run stopped before further work: ' . $detail . '.';
                 $stored = $this->store_progress($run, [], 'failed', ['status' => 'failed', 'gate_status' => 'blocked',
                     'gate_results_json' => $run['gate_results_json'], 'finished_at' => $this->current_time_mysql(),
-                    'error_code' => $reason, 'error_message' => 'The SMS run evidence could not be verified.']);
+                    'error_code' => $reason, 'error_message' => $message]);
                 return $stored === null ? $this->audit_wait($run) : ['success' => false, 'run_id' => $run['run_id'],
-                    'status' => 'failed', 'error_code' => $reason];
+                    'status' => 'failed', 'error_code' => $reason, 'error_message' => $message];
             }
             return $this->finish_run((int) $run['id'], ['success' => false, 'run_id' => $run['run_id'],
                 'status' => 'failed', 'gate_status' => 'blocked',
@@ -211,18 +226,24 @@ class Kiwi_Retention_Sms_Worker extends Kiwi_Retention_Sms_Worker_Support
 
     private function live_step(array $run, array $state, string $lock): array
     {
-        Kiwi_Retention_Sms_Statistics::verify_group_schema($state);
         $source = $this->source_registry->get($run['source_key']);
         if (empty($run['enabled']) || $run['source_table'] !== $source['source_table'] || $run['cutoff_column'] !== $source['cutoff_column']
             || ($state['archive_scope'] ?? null) !== $this->archive_scope($run)) {
             throw new RuntimeException('sms_frozen_scope_changed');
+        }
+        if ($run['worker_phase'] === 'sms_correcting') { return $this->interrupt_correction($run, $state); }
+        if (!in_array($run['worker_phase'], ['sms_statistics','sms_recheck','sms_correction','sms_remeasure','sms_archive'], true)) {
+            throw new RuntimeException('sms_phase_invalid');
+        }
+        if (Kiwi_Retention_Sms_Statistics::reconcile_group_schema($state)) {
+            foreach ($state['groups'] as $id => $group) { $state['recheck_groups'][$id] = $group['key']; }
+            return $this->start_recheck($run, $state);
         }
         if ((int) $run['worker_runs'] === 0) { $this->capture_growth($run, 'before_cleanup'); }
         if (!$state['groups']) {
             if ((int) $run['eligible_rows'] !== 0) { throw new RuntimeException('sms_eligible_groups_missing'); }
             return $this->complete($run, $state, $lock);
         }
-        if ($run['worker_phase'] === 'sms_correcting') { return $this->interrupt_correction($run, $state); }
         $inventory = $this->inventory_transition($run, $state);
         if ($inventory !== null) { return $inventory; }
         switch ($run['worker_phase']) {
@@ -357,7 +378,7 @@ class Kiwi_Retention_Sms_Worker extends Kiwi_Retention_Sms_Worker_Support
             unset($group);
         }
         unset($state['recheck_groups']);
-        $state['measurement'] = $this->statistics->new_measurement($selected, $state['tolerance'], $state['group_schema']);
+        $state['measurement'] = $this->statistics->new_measurement($selected, $state['tolerance'], $state['group_schema'], $state['group_definition_schema'] ?? null);
         $state['measurement']['progress']['archive_basis'] = $state['archive_basis'] ?? null;
         $state['progress'] = ['phase' => 'review'];
         return $this->continue_with($run, $state, 'sms_recheck', ['gate_status' => 'pending', 'error_code' => '', 'error_message' => '']);
@@ -437,7 +458,7 @@ class Kiwi_Retention_Sms_Worker extends Kiwi_Retention_Sms_Worker_Support
             return $this->continue_with($reserved, $state, 'sms_correction');
         }
         $selected = array_intersect_key($state['groups'], array_flip($progress['groups']));
-        $state['measurement'] = $this->statistics->new_measurement($selected, $state['tolerance'], $state['group_schema']);
+        $state['measurement'] = $this->statistics->new_measurement($selected, $state['tolerance'], $state['group_schema'], $state['group_definition_schema'] ?? null);
         $state['measurement']['progress']['archive_basis'] = $state['archive_basis'] ?? null;
         $state['progress'] = ['phase' => 'remeasure'];
         return $this->continue_with($reserved, $state, 'sms_remeasure');
@@ -600,6 +621,11 @@ class Kiwi_Retention_Sms_Worker extends Kiwi_Retention_Sms_Worker_Support
         if (!is_string($json) || $json === '') { return null; }
         $update = $fields + ['gate_results_json' => $json, 'worker_runs' => (int) $run['worker_runs'] + 1,
             'worker_last_finished_at' => $this->current_time_mysql(), 'status' => 'running', 'worker_phase' => $phase];
+        return $this->persist_checkpoint($run, $update);
+    }
+
+    private function persist_checkpoint(array $run, array $update): ?array
+    {
         $prior = $this->run_repository->checkpoint_for_stored_run($run);
         $expected = $this->run_repository->checkpoint_after_update($update, $prior);
         try {
@@ -615,9 +641,11 @@ class Kiwi_Retention_Sms_Worker extends Kiwi_Retention_Sms_Worker_Support
         if (!$stored || $this->run_repository->checkpoint_for_stored_run($stored) !== $expected
             || $this->archive_scope($stored) !== $this->archive_scope($run)
             || $stored['source_key'] !== $run['source_key'] || $stored['source_table'] !== $run['source_table']
-            || $stored['worker_phase'] !== $phase || $stored['status'] !== $update['status']
-            || ($stored['finished_at'] ?? null) !== ($update['finished_at'] ?? null)
-            || $stored['gate_status'] !== ($update['gate_status'] ?? $run['gate_status'])) {
+            || $stored['worker_phase'] !== ($update['worker_phase'] ?? $run['worker_phase'])
+            || $stored['status'] !== ($update['status'] ?? $run['status'])
+            || ($stored['finished_at'] ?? null) !== ($update['finished_at'] ?? ($run['finished_at'] ?? null))
+            || $stored['gate_status'] !== ($update['gate_status'] ?? $run['gate_status'])
+            || (isset($update['worker_last_started_at']) && $stored['worker_last_started_at'] !== $update['worker_last_started_at'])) {
             return null;
         }
         return $stored;

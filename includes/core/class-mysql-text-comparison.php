@@ -9,6 +9,7 @@ final class Kiwi_Mysql_Text_Comparison
     private static $instances = [];
     private $definitions;
     private $fingerprint;
+    private $definition_fingerprint;
     private $keys = [];
 
     public static function for_columns(string $table, array $columns, bool $refresh = false, bool $require_unique = false): self
@@ -67,6 +68,7 @@ final class Kiwi_Mysql_Text_Comparison
         $this->definitions = $definitions;
         $meta = reset($rows);
         $this->fingerprint = hash('sha256', json_encode([$meta['database_name'], $meta['engine_version'], $table, $definitions], JSON_THROW_ON_ERROR));
+        $this->definition_fingerprint = hash('sha256', json_encode([$meta['database_name'], $table, $definitions], JSON_THROW_ON_ERROR));
     }
 
     private function verify_unique_key(string $table, array $columns): void
@@ -87,6 +89,9 @@ final class Kiwi_Mysql_Text_Comparison
     }
 
     public function fingerprint(): string { return $this->fingerprint; }
+
+    /** Column comparison definitions, separately from the server release label. */
+    public function definition_fingerprint(): string { return $this->definition_fingerprint; }
 
     /** Use the target column's comparison when another table stores the same logical dimension differently. */
     public function column_sql(string $column, string $qualified_column, ?self $source = null): string

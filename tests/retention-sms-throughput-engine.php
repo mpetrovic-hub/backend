@@ -111,6 +111,16 @@ et_check($run['worker_phase']==='sms_archive' && (int)$run['deleted_rows']===0, 
 $summaryBefore=$wpdb->get_results('SELECT * FROM '.$summary.' ORDER BY id',ARRAY_A);
 $points=[];
 $first=null;
+if ($mode === 'version-in-loop') {
+    $archive->after_write = static function () use ($wpdb): void { $wpdb->metadata_version='12.3.4-controlled-metadata'; };
+    $result=$service->run_worker($key);
+    $run=$runs->find_run_by_id((int)$run['id']);
+    et_check($run['finished_at']===null && $run['status']!=='failed' && (int)$run['deleted_rows']===0,
+        'A version change after a committed copy preserves the uncertain checkpoint without deleting');
+    if ($run['worker_phase'] !== 'sms_recheck') { $run=$step($run); }
+    et_check($run['worker_phase']==='sms_recheck' && (int)$run['deleted_rows']===0,
+        'The next entry revalidates the same pending copy before any further data work');
+}
 if ($mode === 'schema-in-loop') {
     $archive->after_write = static function () use ($other, $source, $summary): void {
         foreach ([$source['source_table'],$summary] as $table) {

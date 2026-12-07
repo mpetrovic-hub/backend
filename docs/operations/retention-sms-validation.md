@@ -16,6 +16,15 @@ Run the relevant real-engine modes with this private environment:
 ```sh
 php tests/retention-engagement-tests.php --sms-recovery
 php tests/retention-engagement-tests.php --sms-scheduling
+php tests/retention-engagement-tests.php --sms-continuation
+php tests/retention-engagement-tests.php --sms-continuation web
+php tests/retention-engagement-tests.php --sms-heartbeat
+php tests/retention-engagement-tests.php --sms-version-recheck
+php tests/retention-engagement-tests.php --sms-version-recheck legacy-missing
+php tests/retention-engagement-tests.php --sms-version-recheck weights
+php tests/retention-engagement-tests.php --sms-version-recheck unconfirmed
+php tests/retention-engagement-tests.php --sms-version-recheck unknown-phase
+php tests/retention-engagement-tests.php --sms-throughput version-in-loop
 php tests/retention-engagement-tests.php --sms-preview
 php tests/retention-engagement-tests.php --sms-inventory busy
 php tests/retention-engagement-tests.php --sms-inventory page-busy
@@ -29,6 +38,16 @@ php tests/retention-engagement-tests.php --sms-throughput interrupted-loop
 ```
 
 The original live, archive-batch, publication, group comparison, protection and sale-history modes remain relevant. Also run `php tests/run-tests.php`, PHP lint and `git diff --check`. On Linux, retain the verified native archive-health test bundle with canonical LF sources; missing build artifacts or a raw source hash mismatch must not be counted as a passing suite.
+
+## Real WordPress callback and database-release checks
+
+`tests/retention-sms-wordpress-engine.php PRIVATE_ROOT ACTION` uses an actual separately installed WordPress, actual `wp-cron.php`, persisted MySQL options and fresh PHP processes. Validate the official WordPress source/checksums before execution. The static private `wordpress/wp-config.php` must select `DB_NAME=codex_test_198_wp_<12 hex characters>`, `DB_HOST=127.0.0.1:PORT`, `WP_ENVIRONMENT_TYPE=local`, a loopback `WP_HOME`, prefix `s198_`, `DISABLE_WP_CRON=true`, and `WP_HTTP_BLOCK_EXTERNAL=true`. Link the reviewed backend snapshot as the local plugin, keep its archive outside that WordPress directory, disable automatic updates and set the fixture row budget to 1,000. The harness refuses another target before bootstrap; it intercepts installation mail locally. It creates 2,000 synthetic eligible originals plus two protected originals, four groups and nontrivial counters. No real credentials or customer content are used.
+
+Install `tests/fixtures/retention-sms-cron-fault.php` as a MU plugin **only in that private fixture**, and define `KIWI_SMS_WP_FIXTURE_ROOT` as its private root. Its CLI/local/database guards make it inert outside the fixture; the backend never loads or installs it. With `KIWI_SMS_WP_FAULT=abort-start`, it kills its own local PHP child only after the start-marker UPDATE, before readback. With `abort-copy`, it kills only after a positive copy-count checkpoint UPDATE, before readback. The ordinary plugin callback and WordPress's event consumption remain real.
+
+Run `install`, then `fixture`. A cold `php PRIVATE_ROOT/wordpress/wp-cron.php` must repair the deliberately missing SMS continuation despite the existing daily event. Inspect the same audit after each controlled process death. The `expire-lease` action advances only the **local fixture's** transient clock boundary and `due` makes only its own event due, so these checks do not claim real elapsed Cron delays. Continue cold `wp-cron.php` processes through normal completion, then run `verify`: all 2,000 full original payloads and exact receipts, the <=500-ID package bound, protected rows, unchanged summary, unchanged old failed audit, final local archive integrity and exactly one successful-run timeout recovery must pass.
+
+For an actual server-release transition, retain a genuine pending copy checkpoint on one disposable MariaDB instance, logically copy that same named fixture database to a second isolated loopback instance, and update **only the private test configuration** to its port. The executed reference check uses MariaDB 11.8.9 and 12.3.4. The next real WordPress callback must persist `sms_recheck` with a changed full schema token, the same definition token, unchanged frozen scope/baselines/pending packet/receipts, no extra copy/delete and no old released groups. Finish and run `verify`. This is a local database-transfer test, never a deployment migration or repair recipe for Production. The standalone `metadata_version` tests separately isolate label-only changes and rejected changed weights; they are not described as an actual engine upgrade.
 
 ## Full first-run profile
 

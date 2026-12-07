@@ -106,6 +106,8 @@ final class Engagement_Test_Wpdb
     public $fail_audit_inserts = 0;
     public $fail_creation_locks = 0;
     public $fail_zero_query_table = '';
+    public $metadata_version = null;
+    public $change_comparison_weights = false;
     public function __construct(PDO $pdo) { $this->pdo = $pdo; }
     public function get_charset_collate() { return 'ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_520_ci'; }
     public function prepare(string $sql, ...$args): string
@@ -158,7 +160,13 @@ final class Engagement_Test_Wpdb
             $this->last_error = 'controlled_fixture_read_failure'; return [];
         }
         try {
+            if ($this->metadata_version !== null) {
+                $sql = str_replace('VERSION() AS engine_version', $this->pdo->quote($this->metadata_version) . ' AS engine_version', $sql);
+            }
             $rows = $this->pdo->query($sql)->fetchAll(PDO::FETCH_ASSOC);
+            if ($this->change_comparison_weights && strpos($sql, 'SHA2(WEIGHT_STRING(') !== false) {
+                foreach ($rows as &$row) { foreach ($row as &$value) { $value = hash('sha256', 'changed:' . $value); } unset($value); } unset($row);
+            }
             foreach ($rows as $row) {
                 foreach ($row as $value) {
                     if (is_string($value)) { $this->read_result_bytes += strlen($value); }
@@ -1838,6 +1846,10 @@ $admin->exec('CREATE DATABASE ' . $database . ' CHARACTER SET utf8mb4 COLLATE ut
 $wpdb = new Engagement_Test_Wpdb(et_connection($settings, $database));
 $other = et_connection($settings, $database);
 try {
+    if (in_array('--sms-continuation', $argv, true)) {
+        require __DIR__ . '/retention-sms-continuation-engine.php';
+        return;
+    }
     if (in_array('--sms-timeout-recovery', $argv, true)) {
         require __DIR__ . '/retention-sms-timeout-recovery-engine.php';
         return;
@@ -1859,7 +1871,7 @@ try {
         return;
     }
     if (in_array($argv[1] ?? '', ['--sms-live', '--sms-group-incidents', '--sms-live-binary', '--sms-live-ci', '--sms-live-mixed-binary',
-        '--sms-live-mixed-ci', '--sms-live-schema-change', '--sms-live-delete-schema-change', '--sms-inventory', '--sms-recovery', '--sms-scheduling'], true)) {
+        '--sms-live-mixed-ci', '--sms-live-schema-change', '--sms-live-delete-schema-change', '--sms-inventory', '--sms-recovery', '--sms-scheduling', '--sms-version-recheck', '--sms-heartbeat'], true)) {
         require __DIR__ . '/retention-sms-live-engine.php';
         return;
     }
