@@ -236,6 +236,11 @@ class Kiwi_Retention_Sms_Worker extends Kiwi_Retention_Sms_Worker_Support
             throw new RuntimeException('sms_phase_invalid');
         }
         if (Kiwi_Retention_Sms_Statistics::reconcile_group_schema($state)) {
+            if ($run['worker_phase'] === 'sms_statistics') {
+                $state = array_replace($state, $this->statistics->new_measurement($state['groups'], $state['tolerance'],
+                    $state['group_schema'], $state['group_definition_schema']));
+                return $this->continue_with($run, $state, 'sms_statistics', ['gate_status' => 'pending']);
+            }
             foreach ($state['groups'] as $id => $group) { $state['recheck_groups'][$id] = $group['key']; }
             return $this->start_recheck($run, $state);
         }
