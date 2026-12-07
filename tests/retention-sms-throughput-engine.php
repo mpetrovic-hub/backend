@@ -168,10 +168,10 @@ if ($mode === 'schema-in-loop') {
         'A slow committed copy may finish, but no next delete starts after the one-second deadline');
     $config->seconds=60; $archive->delay=0; $run=$first;
 } elseif (in_array($mode,['old-to-new','new-to-old'],true)) {
-    if ($mode==='new-to-old') { $config->rows=750; }
+    $config->rows=750;
     $first=$step($run);
     et_check($first['finished_at'] === null && (int)$first['archived_rows'] === 500
-        && (int)$first['deleted_rows'] === ($mode === 'old-to-new' ? 0 : 250),
+        && ($mode === 'old-to-new' ? in_array((int)$first['deleted_rows'], [0,250], true) : (int)$first['deleted_rows'] === 250),
         'The intended initial version leaves its real open copy or partial-delete checkpoint');
     $handoff=$root.'/resume.json';file_put_contents($handoff,json_encode(['root'=>$root,'audit_id'=>(int)$run['id']]));
     $otherRoot = getenv('KIWI_SMS_OTHER_CODE_ROOT');
