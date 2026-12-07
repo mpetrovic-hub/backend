@@ -22,6 +22,7 @@ php tests/retention-engagement-tests.php --sms-heartbeat
 php tests/retention-engagement-tests.php --sms-version-recheck
 php tests/retention-engagement-tests.php --sms-version-recheck legacy-missing
 php tests/retention-engagement-tests.php --sms-version-recheck legacy-same
+php tests/retention-engagement-tests.php --sms-version-recheck invalid-proof
 php tests/retention-engagement-tests.php --sms-version-recheck weights
 php tests/retention-engagement-tests.php --sms-version-recheck unconfirmed
 php tests/retention-engagement-tests.php --sms-version-recheck unknown-phase

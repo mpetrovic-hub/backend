@@ -25,15 +25,23 @@ if (($argv[2]??'')==='unconfirmed') {
 if (($argv[2]??'')==='unknown-phase') {
     $wpdb->update($runs->get_table_name(),['worker_phase'=>'unknown_phase'],['id'=>$run['id']]);
 }
+if (($argv[2]??'')==='invalid-proof') {
+    $before['group_definition_schema']=null;
+    $wpdb->update($runs->get_table_name(),['gate_results_json'=>wp_json_encode($before)],['id'=>$run['id']]);
+}
 if (($argv[2]??'')==='definition-type') {
     $wpdb->pdo->exec("ALTER TABLE {$wpdb->prefix}kiwi_sms_body_variant_summary MODIFY seed CHAR(50) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_520_ci NOT NULL DEFAULT ''");
 } elseif (($argv[2]??'')==='definition-nullable') {
     $wpdb->pdo->exec("ALTER TABLE {$source['source_table']} MODIFY seed VARCHAR(50) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_520_ci NULL DEFAULT NULL");
-} elseif (($argv[2]??'')!=='legacy-same') { $wpdb->metadata_version='12.3.4-controlled-metadata'; }
+} elseif (!in_array($argv[2]??'', ['legacy-same','invalid-proof'], true)) { $wpdb->metadata_version='12.3.4-controlled-metadata'; }
 if (($argv[2]??'')==='weights') {$wpdb->change_comparison_weights=true;}
 $run=$step($run);
 $changed=json_decode($run['gate_results_json'],true,512,JSON_THROW_ON_ERROR);
-if (($argv[2]??'')==='legacy-same') {
+if (($argv[2]??'')==='invalid-proof') {
+    et_check($run['status']==='failed' && $run['error_code']==='sms_group_schema_changed'
+        && (int)$run['archived_rows']===2 && (int)$run['deleted_rows']===1,
+        'An explicitly null definition proof is rejected rather than downgraded to an absent legacy field');
+} elseif (($argv[2]??'')==='legacy-same') {
     $finished=$until($run,static fn(array $row):bool=>$row['finished_at']!==null);
     $stored=json_decode($finished['gate_results_json'],true,512,JSON_THROW_ON_ERROR);
     et_check($finished['status']==='completed' && !array_key_exists('group_definition_schema',$stored)
