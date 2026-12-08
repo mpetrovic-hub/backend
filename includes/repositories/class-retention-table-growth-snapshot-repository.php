@@ -4,6 +4,8 @@ if (!defined('ABSPATH')) {
     exit;
 }
 
+require_once __DIR__ . '/class-database-lock-guard.php';
+
 class Kiwi_Retention_Table_Growth_Snapshot_Repository
 {
     public function get_table_name(): string
@@ -63,7 +65,8 @@ class Kiwi_Retention_Table_Growth_Snapshot_Repository
         string $cleanup_run_id,
         string $archive_batch_id = '',
         int $archived_rows = 0,
-        int $deleted_rows = 0
+        int $deleted_rows = 0,
+        ?Kiwi_Database_Lock_Guard $guard = null
     ): int {
         global $wpdb;
 
@@ -100,16 +103,27 @@ class Kiwi_Retention_Table_Growth_Snapshot_Repository
             'created_at' => $snapshot_at,
         ];
 
-        $result = $wpdb->insert(
-            $this->get_table_name(),
-            $row,
-            [
+        $formats = [
                 '%s', '%s', '%s', '%s', '%s', '%d', '%s', '%s', '%d', '%d',
                 '%d', '%d', '%s', '%s', '%d', '%d', '%d', '%s', '%s', '%s',
-            ]
-        );
+        ];
+        if ($guard === null) {
+            $result = $wpdb->insert($this->get_table_name(), $row, $formats);
+        } else {
+            // Reconnection must not replay a transactional observation as an orphan autocommit INSERT.
+            $values = []; $args = [];
+            foreach (array_values($row) as $index => $value) {
+                $values[] = $value === null ? 'NULL' : $formats[$index];
+                if ($value !== null) { $args[] = $value; }
+            }
+            $args[] = $guard->connection_id(); $args[] = $guard->name();
+            $wpdb->insert_id = 0;
+            $result = $wpdb->query($wpdb->prepare('INSERT INTO ' . $this->get_table_name()
+                . ' (`' . implode('`,`', array_keys($row)) . '`) SELECT ' . implode(',', $values)
+                . ' WHERE @@session.in_transaction=1 AND CONNECTION_ID()=%d AND IS_USED_LOCK(%s)=CONNECTION_ID()', ...$args));
+        }
 
-        if ($result === false) {
+        if ($result === false || ($guard !== null && $result !== 1)) {
             return 0;
         }
 

@@ -286,6 +286,9 @@ final class Kiwi_Retention_Sms_Archive_Batches extends Kiwi_Retention_Sms_Worker
         $copies = $this->checked_copies($source,$run,$ids,$handle);
         $replace = [];
         foreach ($eligible as $id=>$row) {
+            if (($copies[$id]['row']['_archive_batch_id'] ?? null) === $batch && empty($copies[$id]['verified'])) {
+                throw new RuntimeException('sms_archive_receipt_invalid');
+            }
             if (!$this->same_copy($source,$row,$copies[$id] ?? null,$batch)
                 || (isset($pending['hashes'][$id]) && $pending['hashes'][$id] !== $this->content_hash($source,$row))) {
                 if (($copies[$id]['row']['_archive_batch_id'] ?? null) === $batch) {
@@ -307,6 +310,7 @@ final class Kiwi_Retention_Sms_Archive_Batches extends Kiwi_Retention_Sms_Worker
         $copies = $this->checked_copies($source,$run,$ids,$handle);
         $current = $this->originals($source,$ids);
         foreach ($ids as $id) {
+            if (empty($copies[$id]['verified'])) { throw new RuntimeException('sms_archive_receipt_invalid'); }
             if (!isset($current[$id]) || !$this->same_copy($source,$current[$id],$copies[$id] ?? null,$batch)) {
                 return $this->recopy($run,$state);
             }
@@ -358,6 +362,9 @@ final class Kiwi_Retention_Sms_Archive_Batches extends Kiwi_Retention_Sms_Worker
         $ids = array_slice($pending['ready_ids'], 0, $limit);
         $path = $run['archive_db_path'];
         $copies = $this->checked_copies($source,$run,$ids,$handle);
+        foreach ($ids as $id) {
+            if (empty($copies[$id]['verified'])) { throw new RuntimeException('sms_archive_receipt_invalid'); }
+        }
         if ((string)$wpdb->get_var('SELECT @@session.in_transaction') !== '0' || $wpdb->query('START TRANSACTION') === false) {
             throw new RuntimeException('sms_archive_transaction_unavailable');
         }

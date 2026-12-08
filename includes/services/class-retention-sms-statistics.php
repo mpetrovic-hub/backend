@@ -48,13 +48,43 @@ class Kiwi_Retention_Sms_Statistics
 
     public static function current_group_schema(): string
     {
-        return hash('sha256', Kiwi_Sms_Body_Variant_Repository::group_comparison(true)->fingerprint()
-            . self::source_comparison(true)->fingerprint());
+        return self::group_schema_context()['group_schema'];
+    }
+
+    private static function group_schema_context(): array
+    {
+        $summary = Kiwi_Sms_Body_Variant_Repository::group_comparison(true);
+        $source = self::source_comparison(true);
+        return ['group_schema' => hash('sha256', $summary->fingerprint() . $source->fingerprint()),
+            'group_definition_schema' => hash('sha256', $summary->definition_fingerprint() . $source->definition_fingerprint())];
+    }
+
+    /** A server-only change withdraws prior findings; unknown definitions or changed weights remain blocked. */
+    public static function reconcile_group_schema(array &$state): bool
+    {
+        $current = self::group_schema_context();
+        if (($state['group_schema'] ?? null) === $current['group_schema']) {
+            if (array_key_exists('group_definition_schema', $state) && $state['group_definition_schema'] !== $current['group_definition_schema']) {
+                throw new RuntimeException('sms_group_schema_changed');
+            }
+            return false;
+        }
+        if (($state['group_definition_schema'] ?? null) !== $current['group_definition_schema']) {
+            throw new RuntimeException('sms_group_schema_changed');
+        }
+        foreach ($state['groups'] as $id => $group) {
+            if (self::group_id($group['key']) !== $id) { throw new RuntimeException('sms_group_schema_changed'); }
+        }
+        $state['group_schema'] = $current['group_schema'];
+        return true;
     }
 
     public static function verify_group_schema(array $state): void
     {
-        if (!is_string($state['group_schema'] ?? null) || !hash_equals($state['group_schema'], self::current_group_schema())) {
+        $current = self::group_schema_context();
+        if (!is_string($state['group_schema'] ?? null) || !hash_equals($state['group_schema'], $current['group_schema'])
+            || (array_key_exists('group_definition_schema', $state) && $state['group_definition_schema'] !== $current['group_definition_schema'])
+        ) {
             throw new RuntimeException('sms_group_schema_changed');
         }
     }
@@ -71,7 +101,7 @@ class Kiwi_Retention_Sms_Statistics
     public function begin(string $cutoff, int $max_id, array $settings): array
     {
         global $wpdb;
-        $schema = self::current_group_schema();
+        $schema = self::group_schema_context();
         $expressions = $this->source_group_columns();
         $select = [];
         foreach ($expressions as $column => $expression) { $select[] = $expression . ' AS `' . $column . '`'; }
@@ -87,19 +117,21 @@ class Kiwi_Retention_Sms_Statistics
             $groups[$id] = ['key' => $key, 'eligible_rows' => (int) $row['eligible_rows']];
         }
         return $this->new_measurement($groups, ['percent' => (float) ($settings['tolerance_percent'] ?? 2),
-            'absolute' => (int) ($settings['tolerance_absolute'] ?? 2)], $schema);
+            'absolute' => (int) ($settings['tolerance_absolute'] ?? 2)], $schema['group_schema'], $schema['group_definition_schema']);
     }
 
     /** Repeat the full historical check for specified groups without changing the deletion scope. */
-    public function new_measurement(array $groups, array $tolerance, string $group_schema): array
+    public function new_measurement(array $groups, array $tolerance, string $group_schema, ?string $definition_schema = null): array
     {
         foreach ($groups as $id => $group) {
             $groups[$id] = ['key' => $group['key'], 'eligible_rows' => $group['eligible_rows'],
                 'archive_counts' => array_fill_keys(array_keys(self::MARKERS), 0), 'late_sales' => 0,
                 'uncertain_sales' => 0, 'reasons' => []];
         }
-        return ['version' => 1, 'group_schema' => $group_schema, 'tolerance' => $tolerance, 'groups' => $groups,
+        $state = ['version' => 1, 'group_schema' => $group_schema, 'tolerance' => $tolerance, 'groups' => $groups,
             'progress' => ['phase' => $groups ? 'archive' : 'done', 'cursor' => 0, 'file' => 0, 'files' => null]];
+        if ($definition_schema !== null) { $state['group_definition_schema'] = $definition_schema; }
+        return $state;
     }
 
     /** Advance one read page; a negative cost means a transient wait without consuming that page. */
@@ -111,7 +143,7 @@ class Kiwi_Retention_Sms_Statistics
                 try {
                     // Old checkpoints without a change token cannot certify their already accumulated pages.
                     if (!isset($state['progress']['archive_basis']) && $state['progress']['files'] !== null) {
-                        $state = array_replace($state, $this->new_measurement($state['groups'], $state['tolerance'], $state['group_schema']));
+                        $state = array_replace($state, $this->new_measurement($state['groups'], $state['tolerance'], $state['group_schema'], $state['group_definition_schema'] ?? null));
                     }
                     $basis = $this->reader->basis();
                     if (isset($state['progress']['archive_basis']) && $state['progress']['archive_basis'] !== $basis) {

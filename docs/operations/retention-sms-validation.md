@@ -16,6 +16,19 @@ Run the relevant real-engine modes with this private environment:
 ```sh
 php tests/retention-engagement-tests.php --sms-recovery
 php tests/retention-engagement-tests.php --sms-scheduling
+php tests/retention-engagement-tests.php --sms-continuation
+php tests/retention-engagement-tests.php --sms-continuation web
+php tests/retention-engagement-tests.php --sms-heartbeat
+php tests/retention-engagement-tests.php --sms-version-recheck
+php tests/retention-engagement-tests.php --sms-version-recheck legacy-missing
+php tests/retention-engagement-tests.php --sms-version-recheck legacy-same
+php tests/retention-engagement-tests.php --sms-version-recheck invalid-proof
+php tests/retention-engagement-tests.php --sms-version-recheck weights
+php tests/retention-engagement-tests.php --sms-version-recheck unconfirmed
+php tests/retention-engagement-tests.php --sms-version-recheck unknown-phase
+php tests/retention-engagement-tests.php --sms-version-recheck definition-type
+php tests/retention-engagement-tests.php --sms-version-recheck definition-nullable
+php tests/retention-engagement-tests.php --sms-throughput version-in-loop
 php tests/retention-engagement-tests.php --sms-preview
 php tests/retention-engagement-tests.php --sms-inventory busy
 php tests/retention-engagement-tests.php --sms-inventory page-busy
@@ -29,6 +42,28 @@ php tests/retention-engagement-tests.php --sms-throughput interrupted-loop
 ```
 
 The original live, archive-batch, publication, group comparison, protection and sale-history modes remain relevant. Also run `php tests/run-tests.php`, PHP lint and `git diff --check`. On Linux, retain the verified native archive-health test bundle with canonical LF sources; missing build artifacts or a raw source hash mismatch must not be counted as a passing suite.
+
+## Real WordPress callback and database-release checks
+
+`tests/retention-sms-wordpress-engine.php PRIVATE_ROOT ACTION` uses an actual separately installed WordPress, actual `wp-cron.php`, persisted MySQL options and fresh PHP processes. Validate the official WordPress source/checksums before execution. The static private `wordpress/wp-config.php` must select `DB_NAME=codex_test_198_wp_<12 hex characters>`, `DB_HOST=127.0.0.1:PORT`, `WP_ENVIRONMENT_TYPE=local`, a loopback `WP_HOME`, prefix `s198_`, `DISABLE_WP_CRON=true`, and `WP_HTTP_BLOCK_EXTERNAL=true`. Link the reviewed backend snapshot as the local plugin, keep its archive outside that WordPress directory, disable automatic updates and set the fixture row budget to 1,000. The harness refuses another target before bootstrap; it intercepts installation mail locally. It creates 2,000 synthetic eligible originals plus two protected originals, four groups and nontrivial counters. No real credentials or customer content are used.
+
+Install `tests/fixtures/retention-sms-cron-fault.php` as a MU plugin **only in that private fixture**, and define `KIWI_SMS_WP_FIXTURE_ROOT` as its private root. Its CLI/local/database guards make it inert outside the fixture; the backend never loads or installs it. With `KIWI_SMS_WP_FAULT=abort-start`, it kills its own local PHP child only after the start-marker UPDATE, before readback. With `abort-copy`, it kills only after a positive copy-count checkpoint UPDATE, before readback. The ordinary plugin callback and WordPress's event consumption remain real.
+
+Run `install`, then `fixture`. A cold `php PRIVATE_ROOT/wordpress/wp-cron.php` must repair the deliberately missing SMS continuation despite the existing daily event. Inspect the same audit after each controlled process death. The `expire-lease` action advances only the **local fixture's** transient clock boundary and `due` makes only its own event due, so these checks do not claim real elapsed Cron delays. Continue cold `wp-cron.php` processes through normal completion, then run `verify`: all 2,000 full original payloads and exact receipts, the <=500-ID package bound, protected rows, unchanged summary, unchanged old failed audit, final local archive integrity and exactly one successful-run timeout recovery must pass.
+
+For an actual server-release transition, retain a genuine pending copy checkpoint on one disposable MariaDB instance, logically copy that same named fixture database to a second isolated loopback instance, and update **only the private test configuration** to its port. The executed reference check uses MariaDB 11.8.9 and 12.3.4. The next real WordPress callback must persist `sms_recheck` with a changed full schema token, the same definition token, unchanged frozen scope/baselines/pending packet/receipts, no extra copy/delete and no old released groups. Finish and run `verify`. This is a local database-transfer test, never a deployment migration or repair recipe for Production. The standalone `metadata_version` tests separately isolate label-only changes and rejected changed weights; they are not described as an actual engine upgrade.
+
+An engine-version change during the initial `sms_statistics` phase must restart that initial measurement, so its complete archive inventory and first MySQL baseline are admitted before correction. Run `--sms-inventory version-initial-publication` and `--sms-inventory version-partial-publication`: both use a real guarded publication in a separate process after remeasurement and prove that the newly published history is checked before any summary increase.
+
+## Shared SMS lifecycle regression cases
+
+With the same disposable loopback credentials, run `--sms-parity CASE` through `tests/retention-engagement-tests.php`. Cases are `after-snapshot`, `after-snapshot-unconfirmed`, `marker`, `no-op`, `receipt`, `receipt-event-failure`, `receipt-audit-failure`, `preview`, `disabled`, `disabled-before-failure`, `disabled-after-failure`, `disabled-commit-ack`, `disabled-begin-ack`, `disabled-reconnect`, and `disabled-nested`.
+
+The receipt fixture actually removes an exact current SQLite receipt at the post-copy verification boundary. MySQL triggers separately refuse the critical event, blocked-audit update or final completion. Require persisted blocking, one critical event, unchanged pending JSON/cursors/originals, no further work on repeated daily/worker invocations and no false timeout recovery. The after-observation failure must retain real completion and exactly one successful-run recovery, while refused final completion must leave that recovery absent. A real no-op must not claim archive verification.
+
+Preview and disabled fixtures compare full original rows and summary values, require both growth observations with the actual candidate count, and check absent archive creation/recovery. Refused observations roll back the entire disabled admission. Test adapters lose actual BEGIN/COMMIT acknowledgements or switch to a second real MariaDB connection before an observation INSERT; no orphan rows or open disabled audit may remain. A caller-owned transaction is neither committed nor rolled back. These controlled local faults are not Production repairs or permission to restore an archive.
+
+Two additional boundaries are `disabled-commit-reconnect` (a successful empty COMMIT on a new connection must not acknowledge rolled-back admission) and `receipt-delete` (remove a confirmed receipt under the held generation lock after an earlier deletion has committed; the remaining packet must block without rotating its receipt identity). Their pre-fix cases reproduce the corresponding gaps. Both original-content changes and valid newer archive versions must still follow the ordinary recopy/recheck path.
 
 ## Full first-run profile
 
@@ -44,6 +79,7 @@ Prepare an explicit old code snapshot without a worktree, for example by extract
 php -d memory_limit=3072M tests/retention-engagement-tests.php --sms-scale smoke interrupted
 php -d memory_limit=3072M tests/retention-engagement-tests.php --sms-scale full interrupted
 php -d memory_limit=3072M tests/retention-engagement-tests.php --sms-scale full steady
+KIWI_SMS_SCALE_PARITY=1 php -d memory_limit=3072M tests/retention-engagement-tests.php --sms-scale full steady
 ```
 
 `smoke` uses the identical flow with 5,000 candidates and 250 recent rows. `steady` omits the injected interruptions and does not require the other snapshot. To run the steady baseline against identical data, set `KIWI_RETENTION_TEST_CODE_ROOT` explicitly to the baseline before starting the same harness. Cross-version small cases are `--sms-throughput old-to-new` and `--sms-throughput new-to-old`, using `KIWI_SMS_OTHER_CODE_ROOT` for the other side.
@@ -53,6 +89,8 @@ php -d memory_limit=3072M tests/retention-engagement-tests.php --sms-scale full 
 Acceptance requires exact final totals, no frozen eligible originals left, byte-identical protected originals, unchanged summary counters/rates, an independently computed full-column source/archive fingerprint, an exact current batch receipt and unique deletion-manifest owner for every deleted ID, 500-ID maximum packages, final passed findings and retained initial baselines for all groups, and SQLite `integrity_check=ok`. A profile containing 659,321 IDs or a few sampled pages is not a completed full-flow test. Local elapsed times do not establish Hosting CPU/I/O limits, customer latency or a Production ETA.
 
 ## Controlled deployment and rollback
+
+Before a separately approved rollback, inspect the current SMS status. Older SMS code does not understand the new durable receipt-block contract and must not consume a `blocked/receipt_blocked` run. Keep stop-compatible code until the operator approves controlled recovery or a safe no-open-run boundary; do not reset or discard the blocked checkpoint to make rollback possible.
 
 1. Keep merge and deployment separately authorized. Record the reviewed artifact/commit and all local evidence before publication. No SQL schema migration or new persistent checkpoint format is introduced.
 2. Immediately before approved deployment, read actual installed code, source settings, open run ID, phase, cutoff, upper key, archive path, counts and current protection. A historical snapshot identifying run 323 is not proof it remains open at rollout time. Never reopen failed run 310 or erase progress/receipts.

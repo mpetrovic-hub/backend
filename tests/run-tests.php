@@ -1768,7 +1768,8 @@ class Kiwi_Test_Retention_Table_Growth_Snapshot_Repository extends Kiwi_Retentio
         string $cleanup_run_id,
         string $archive_batch_id = '',
         int $archived_rows = 0,
-        int $deleted_rows = 0
+        int $deleted_rows = 0,
+        ?Kiwi_Database_Lock_Guard $guard = null
     ): int {
         $this->snapshots[] = [
             'source' => $source,

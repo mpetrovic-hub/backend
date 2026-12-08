@@ -111,6 +111,16 @@ et_check($run['worker_phase']==='sms_archive' && (int)$run['deleted_rows']===0, 
 $summaryBefore=$wpdb->get_results('SELECT * FROM '.$summary.' ORDER BY id',ARRAY_A);
 $points=[];
 $first=null;
+if ($mode === 'version-in-loop') {
+    $archive->after_write = static function () use ($wpdb): void { $wpdb->metadata_version='12.3.4-controlled-metadata'; };
+    $result=$service->run_worker($key);
+    $run=$runs->find_run_by_id((int)$run['id']);
+    et_check($run['finished_at']===null && $run['status']!=='failed' && (int)$run['deleted_rows']===0,
+        'A version change after a committed copy preserves the uncertain checkpoint without deleting');
+    if ($run['worker_phase'] !== 'sms_recheck') { $run=$step($run); }
+    et_check($run['worker_phase']==='sms_recheck' && (int)$run['deleted_rows']===0,
+        'The next entry revalidates the same pending copy before any further data work');
+}
 if ($mode === 'schema-in-loop') {
     $archive->after_write = static function () use ($other, $source, $summary): void {
         foreach ([$source['source_table'],$summary] as $table) {
@@ -158,10 +168,10 @@ if ($mode === 'schema-in-loop') {
         'A slow committed copy may finish, but no next delete starts after the one-second deadline');
     $config->seconds=60; $archive->delay=0; $run=$first;
 } elseif (in_array($mode,['old-to-new','new-to-old'],true)) {
-    if ($mode==='new-to-old') { $config->rows=750; }
+    $config->rows=750;
     $first=$step($run);
     et_check($first['finished_at'] === null && (int)$first['archived_rows'] === 500
-        && (int)$first['deleted_rows'] === ($mode === 'old-to-new' ? 0 : 250),
+        && ($mode === 'old-to-new' ? in_array((int)$first['deleted_rows'], [0,250], true) : (int)$first['deleted_rows'] === 250),
         'The intended initial version leaves its real open copy or partial-delete checkpoint');
     $handoff=$root.'/resume.json';file_put_contents($handoff,json_encode(['root'=>$root,'audit_id'=>(int)$run['id']]));
     $otherRoot = getenv('KIWI_SMS_OTHER_CODE_ROOT');

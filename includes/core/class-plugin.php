@@ -353,6 +353,7 @@ class Kiwi_Plugin
         }
 
         $this->unschedule_legacy_retention_cleanup();
+        $this->reconcile_sms_retention_worker_schedule();
 
         if (wp_next_scheduled(self::RETENTION_CLEANUP_SCHEDULER_DAILY_HOOK) !== false) {
             return;
@@ -412,9 +413,18 @@ class Kiwi_Plugin
             $result = $this->confirm_retention_cleanup_worker_schedule($result, $source_key);
         }
 
+        $detail = (string) ($result['error_message'] ?? 'failed without error detail');
+        $reason = '';
+        if ($source_key === Kiwi_Retention_Source_Registry::SOURCE_SMS_BODY_VARIANT_ASSIGNMENTS
+            && preg_match('/^[a-z][a-z0-9_]{0,100}$/D', (string) ($result['error_code'] ?? ''))
+        ) {
+            $reason = (string) $result['error_code'];
+            if ($detail === '' || $detail === 'failed without error detail') { $detail = 'SMS retention stopped or waiting: ' . $reason . '.'; }
+        }
         $message = !empty($result['success'])
             ? 'Worker finished for ' . $source_key . ' with status ' . (string) ($result['status'] ?? 'unknown') . ' and phase ' . (string) ($result['worker_phase'] ?? 'unknown') . '.'
-            : 'Worker failed for ' . $source_key . ': ' . (string) ($result['error_message'] ?? 'failed without error detail');
+                . ($reason !== '' ? ' Reason: ' . $reason . '.' : '')
+            : 'Worker failed for ' . $source_key . ': ' . $detail;
 
         $this->log_retention_cleanup($message);
 
@@ -1207,6 +1217,37 @@ TEXT;
     protected function build_retention_source_registry(): Kiwi_Retention_Source_Registry
     {
         return new Kiwi_Retention_Source_Registry();
+    }
+
+    protected function build_retention_cleanup_run_repository(): Kiwi_Retention_Cleanup_Run_Repository
+    {
+        return new Kiwi_Retention_Cleanup_Run_Repository();
+    }
+
+    /** A consumed single event is recovered from the audit on the next ordinary cron bootstrap. */
+    private function reconcile_sms_retention_worker_schedule(): void
+    {
+        if (!defined('DOING_CRON') || !DOING_CRON || !function_exists('wp_schedule_single_event')) { return; }
+        $key = Kiwi_Retention_Source_Registry::SOURCE_SMS_BODY_VARIANT_ASSIGNMENTS;
+        $contexts = [[]];
+        foreach (['cron', 'manual', 'wp_cli'] as $trigger) {
+            $contexts[] = ['retry_source' => true, 'triggered_by' => $trigger];
+        }
+        foreach ($contexts as $context) {
+            if (wp_next_scheduled(self::RETENTION_CLEANUP_WORKER_HOOK,
+                $this->retention_cleanup_worker_args($key, $context)) !== false) { return; }
+        }
+        try {
+            $run = $this->build_retention_cleanup_run_repository()->find_open_run_for_source($key);
+            if ($run === null || empty($run['enabled']) || ($run['status'] ?? '') === 'blocked') { return; }
+            $this->schedule_retention_cleanup_worker(0, $key);
+            $confirmed = $this->confirm_retention_cleanup_worker_schedule(['success' => true], $key);
+            if (empty($confirmed['success'])) {
+                $this->log_retention_cleanup('SMS continuation reconciliation failed: retention_worker_schedule_failed.');
+            }
+        } catch (Throwable $error) {
+            $this->log_retention_cleanup('SMS continuation reconciliation failed: open-run lookup unavailable.');
+        }
     }
 
     protected function build_operational_event_cleanup_service(): Kiwi_Operational_Event_Cleanup_Service

@@ -67,6 +67,14 @@ For the mutable snapshot writer, source schema, initial batch identity, complete
 
 Disabled new Engagement starts insert a complete terminal `skipped` audit, including `finished_at` and `cleanup_disabled`, in the same connection-guarded INSERT. They need no subsequent finalizing UPDATE or worker. A failed INSERT retains the source-start retry without an unfinished audit; an already existing active run is still resumed with its frozen settings before current enablement is considered.
 
+### SMS comparison identity across server releases
+
+SMS retains the existing release-sensitive `group_schema` and, on newly admitted runs, a `group_definition_schema`. The latter combines the shared comparison module's definition fingerprints: database/table identity, data types, nullability, character sets, collations, lengths and actual padding rules, without the server release label. The original shared `fingerprint()` remains unchanged for existing callers; `definition_fingerprint()` is not by itself a cleanup release.
+
+If the release-sensitive token changes while the recorded definition token still matches, the worker verifies every frozen group's actual MySQL comparison-weight identity. Matching definitions and identities permit only a fresh complete group measurement, before more correction/archive/delete work. The worker withdraws earlier group releases, retains initial MySQL baselines and exact pending packets/receipts, and persists the new checking basis. Changed definitions, uniqueness or identities remain fail-closed. A legacy checkpoint lacking the definition token keeps its original exact-token checks and does not retrospectively gain server-version tolerance; an unknown baseline is never reconstructed. Unconfirmed correction intents and unknown worker phases cannot be converted into a fresh review by this reconciliation.
+
+An open enabled SMS audit is also the durable scheduling recovery input. On a normal WordPress cron bootstrap, the plugin restores a missing source-keyed continuation, even when the daily scheduler already exists. This admits no new source run, changes no frozen setting and never revives a closed audit. The existing source and generation guards still own execution. A successful scheduling acknowledgement and a confirmed checkpoint are separate evidence; the next cron bootstrap can repair the queue after a callback dies between them.
+
 ## Archive-before-delete contract
 
 For every source and every cleanup chunk:

@@ -153,10 +153,32 @@ if (str_starts_with($case, 'targeted')) {
         'An archive change during a targeted review also remeasures the other released group before deleting its original');
     return;
 }
-$run = $until($start(), 'sms_correction');
+$run = $start();
+if (in_array($case, ['version-initial-publication', 'version-partial-publication'], true)) {
+    if ($case === 'version-partial-publication') { $run = $step($run); }
+    $initial = json_decode($run['gate_results_json'], true, 512, JSON_THROW_ON_ERROR);
+    et_check($run['worker_phase'] === 'sms_statistics' && !isset($initial['required_archive_paths']),
+        'The version transition starts before initial inventory and baseline admission: ' . $case);
+    $wpdb->metadata_version = '12.3.4-controlled-metadata';
+    $run = $step($run);
+    $restarted = json_decode($run['gate_results_json'], true, 512, JSON_THROW_ON_ERROR);
+    et_check($run['worker_phase'] === 'sms_statistics' && $restarted['progress']['files'] === null
+        && $restarted['group_schema'] !== $initial['group_schema']
+        && $restarted['group_definition_schema'] === $initial['group_definition_schema']
+        && $run['cutoff_value'] === '2026-07-14 00:00:00' && (int) $run['target_max_primary_key'] === 10
+        && (int) $run['archived_rows'] === 0 && (int) $run['deleted_rows'] === 0,
+        'An early version change restarts initial measurement with frozen scope before any correction');
+}
+$run = $until($run, 'sms_correction');
 $state = json_decode($run['gate_results_json'], true, 512, JSON_THROW_ON_ERROR);
 et_check($state['groups'][$groupId]['before']['counters']['assignments']['expected'] === 5,
     'The initial public worker measurement includes four historical originals and one live original');
+if (in_array($case, ['version-initial-publication', 'version-partial-publication'], true)) {
+    et_check(in_array($oldPath, $state['required_archive_paths'] ?? [], true)
+        && isset($state['archive_basis'], $state['archive_target_existed'], $state['groups'][$groupId]['initial_mysql_baseline']),
+        'Restarted initial measurement admits its full archive inventory and baseline before correction');
+    $case = 'publication-held';
+}
 if ($case === 'legacy') {
     unset($state['archive_basis']);
     $runs->update_run((int) $run['id'], ['gate_results_json'=>$state]);

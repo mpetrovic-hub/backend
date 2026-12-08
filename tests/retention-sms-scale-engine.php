@@ -90,6 +90,12 @@ $saveSummaries = static function (bool $initial) use (&$groupValues, $wpdb, $sum
     }
 };
 $saveSummaries(true);
+if (getenv('KIWI_SMS_SCALE_PARITY') === '1') {
+    (new Kiwi_Operational_Event_Service())->record_failure(['area'=>'retention','severity'=>'error',
+        'event_type'=>'retention_cleanup_timeout','correlation_key'=>'retention_sms_body_variant_assignments',
+        'idempotency_key'=>'scale_old_timeout','reference_type'=>'retention_cleanup_run','reference_id'=>'scale_old_run',
+        'message'=>'Controlled earlier full-volume timeout']);
+}
 $engagementSource = (new Kiwi_Retention_Source_Registry())->get('landing_session_engagements');
 et_full_row($engagementSource, et_engagement(900001, '2026-01-01 01:00:00', ['updated_at'=>'2026-01-01 01:00:00']));
 $context = ['database'=>$database, 'root'=>$root, 'now'=>'2026-11-28 17:57:54', 'cron'=>[], 'action'=>'scheduler',
@@ -237,7 +243,21 @@ $groups = json_decode($wpdb->get_var('SELECT JSON_EXTRACT(gate_results_json,\'$.
 et_check(count($groups) === 126 && count(array_filter($groups, static fn(array $group): bool =>
     isset($group['initial_mysql_baseline']) && ($group['after']['status'] ?? '') === 'passed')) === 126,
     'All original groups retain their initial MySQL baseline and a final passed finding');
-$result = ['size'=>$size, 'scenario'=>$scenario, 'candidate_rows'=>$eligible, 'protected_rows'=>$protected + 1,
+$parity = null;
+if (getenv('KIWI_SMS_SCALE_PARITY') === '1') {
+    $finalAudit = $f['runs']->find_run_by_id((int)$run['id']);
+    $observations = $wpdb->get_results($wpdb->prepare('SELECT snapshot_phase FROM ' . (new Kiwi_Retention_Table_Growth_Snapshot_Repository())->get_table_name()
+        . ' WHERE source_key=%s AND cleanup_run_id=%s ORDER BY id', $source['source_key'], $run['run_id']), ARRAY_A);
+    $lifecycle = $wpdb->get_results($wpdb->prepare('SELECT * FROM ' . (new Kiwi_Operational_Event_Repository())->get_table_name()
+        . ' WHERE correlation_key=%s ORDER BY id','retention_sms_body_variant_assignments'), ARRAY_A);
+    et_check($finalAudit['archive_integrity_check'] === 'receipt_verified_external_health_deferred'
+        && array_column($observations,'snapshot_phase') === ['before_cleanup','after_cleanup']
+        && array_column($lifecycle,'lifecycle_action') === ['raised','resolved'] && $lifecycle[1]['reference_id'] === $run['run_id'],
+        'The complete scale run also retains common growth observations, receipt marker and one run-bound timeout recovery');
+    $parity = ['archive_integrity_check'=>$finalAudit['archive_integrity_check'],'snapshot_phases'=>array_column($observations,'snapshot_phase'),
+        'timeout_actions'=>array_column($lifecycle,'lifecycle_action')];
+}
+$result = ['size'=>$size, 'scenario'=>$scenario, 'candidate_rows'=>$eligible, 'protected_rows'=>$protected + 1, 'parity'=>$parity,
     'groups'=>126, 'mean_original_column_bytes'=>$rowBytes / ($eligible + $protected + 1),
     'fixture_setup_seconds'=>($activeStarted - $seedStarted) / 1e9, 'pipeline_wall_seconds'=>($finishedAt - $activeStarted) / 1e9,
     'verification_seconds'=>(hrtime(true) - $finishedAt) / 1e9,
