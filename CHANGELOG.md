@@ -2,6 +2,9 @@
 
 Changes are listed by date (newest first). Only medium-impact or higher updates are included.
 
+2026-12-08:
+- [SMS retention lifecycle] Preserve confirmed completion and timeout recovery when only the final growth observation fails; share the existing critical receipt-incident producer, persist receipt blocks and stop ordinary continuation until controlled recovery. Record verified-receipt audit status and both growth observations for preview/disabled starts, with guarded atomic disabled admission. Extend real-engine fault, WordPress and full-volume validation. Merge, deployment and operational acceptance remain separate. (#198)
+
 2026-12-07:
 - [SMS retention recovery] Restore missing continuations from an open audit at the next ordinary WordPress cron bootstrap, confirm a start heartbeat before data work, and report bounded wait/failure reasons. Separate comparison definitions from the server release label so a proven label-only change forces a full safe group recheck with scope, baselines and receipts retained; unknown or materially changed checking bases remain blocked. Add real WordPress process-death and actual MariaDB-version transfer checks. Merge, deployment and operational acceptance remain separate. (#198)
 

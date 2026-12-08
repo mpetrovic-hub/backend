@@ -55,6 +55,14 @@ For an actual server-release transition, retain a genuine pending copy checkpoin
 
 An engine-version change during the initial `sms_statistics` phase must restart that initial measurement, so its complete archive inventory and first MySQL baseline are admitted before correction. Run `--sms-inventory version-initial-publication` and `--sms-inventory version-partial-publication`: both use a real guarded publication in a separate process after remeasurement and prove that the newly published history is checked before any summary increase.
 
+## Shared SMS lifecycle regression cases
+
+With the same disposable loopback credentials, run `--sms-parity CASE` through `tests/retention-engagement-tests.php`. Cases are `after-snapshot`, `after-snapshot-unconfirmed`, `marker`, `no-op`, `receipt`, `receipt-event-failure`, `receipt-audit-failure`, `preview`, `disabled`, `disabled-before-failure`, `disabled-after-failure`, `disabled-commit-ack`, `disabled-begin-ack`, `disabled-reconnect`, and `disabled-nested`.
+
+The receipt fixture actually removes an exact current SQLite receipt at the post-copy verification boundary. MySQL triggers separately refuse the critical event, blocked-audit update or final completion. Require persisted blocking, one critical event, unchanged pending JSON/cursors/originals, no further work on repeated daily/worker invocations and no false timeout recovery. The after-observation failure must retain real completion and exactly one successful-run recovery, while refused final completion must leave that recovery absent. A real no-op must not claim archive verification.
+
+Preview and disabled fixtures compare full original rows and summary values, require both growth observations with the actual candidate count, and check absent archive creation/recovery. Refused observations roll back the entire disabled admission. Test adapters lose actual BEGIN/COMMIT acknowledgements or switch to a second real MariaDB connection before an observation INSERT; no orphan rows or open disabled audit may remain. A caller-owned transaction is neither committed nor rolled back. These controlled local faults are not Production repairs or permission to restore an archive.
+
 ## Full first-run profile
 
 `--sms-scale full interrupted` creates 659,321 eligible originals plus 26,175 cutoff-equal/recent rows. Twenty-four gaps in the original IDs put the frozen upper key at 685,520, matching the first Production scope size. A later old import above that frozen key must remain. The deterministic data represents 126 groups, about 92 groups in each 500-ID page, all original columns, UTF-8/quotes/newlines, seven nontrivial counters and approximately 1 KiB of synthetic JSON context per original. It contains no customer content. Source dates span January through August 2026; the frozen cutoff is `2026-08-30 00:00:00` in the controlled WordPress calendar.
@@ -69,6 +77,7 @@ Prepare an explicit old code snapshot without a worktree, for example by extract
 php -d memory_limit=3072M tests/retention-engagement-tests.php --sms-scale smoke interrupted
 php -d memory_limit=3072M tests/retention-engagement-tests.php --sms-scale full interrupted
 php -d memory_limit=3072M tests/retention-engagement-tests.php --sms-scale full steady
+KIWI_SMS_SCALE_PARITY=1 php -d memory_limit=3072M tests/retention-engagement-tests.php --sms-scale full steady
 ```
 
 `smoke` uses the identical flow with 5,000 candidates and 250 recent rows. `steady` omits the injected interruptions and does not require the other snapshot. To run the steady baseline against identical data, set `KIWI_RETENTION_TEST_CODE_ROOT` explicitly to the baseline before starting the same harness. Cross-version small cases are `--sms-throughput old-to-new` and `--sms-throughput new-to-old`, using `KIWI_SMS_OTHER_CODE_ROOT` for the other side.

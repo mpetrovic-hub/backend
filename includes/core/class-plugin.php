@@ -423,7 +423,7 @@ class Kiwi_Plugin
         }
         $message = !empty($result['success'])
             ? 'Worker finished for ' . $source_key . ' with status ' . (string) ($result['status'] ?? 'unknown') . ' and phase ' . (string) ($result['worker_phase'] ?? 'unknown') . '.'
-                . ($reason !== '' ? ' Wait reason: ' . $reason . '.' : '')
+                . ($reason !== '' ? ' Reason: ' . $reason . '.' : '')
             : 'Worker failed for ' . $source_key . ': ' . $detail;
 
         $this->log_retention_cleanup($message);
@@ -1239,7 +1239,7 @@ TEXT;
         }
         try {
             $run = $this->build_retention_cleanup_run_repository()->find_open_run_for_source($key);
-            if ($run === null || empty($run['enabled'])) { return; }
+            if ($run === null || empty($run['enabled']) || ($run['status'] ?? '') === 'blocked') { return; }
             $this->schedule_retention_cleanup_worker(0, $key);
             $confirmed = $this->confirm_retention_cleanup_worker_schedule(['success' => true], $key);
             if (empty($confirmed['success'])) {

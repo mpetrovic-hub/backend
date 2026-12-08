@@ -135,6 +135,9 @@ if ($smsWpAction === 'due') {
     $check($pdo->query('PRAGMA integrity_check')->fetchColumn()==='ok','Local synthetic archive integrity failure');
     $events=$wpdb->get_results($wpdb->prepare('SELECT * FROM '.$wpdb->prefix.'kiwi_operational_events WHERE correlation_key=%s ORDER BY id','retention_'.$key),ARRAY_A);
     $check(array_column($events,'lifecycle_action')===['raised','resolved'] && $events[1]['reference_id']===$run['run_id'],'Recovery lifecycle mismatch');
+    $check($run['archive_integrity_check']==='receipt_verified_external_health_deferred','Common verified-receipt marker missing');
+    $phases=$wpdb->get_col($wpdb->prepare('SELECT snapshot_phase FROM '.$wpdb->prefix.'kiwi_retention_table_growth_snapshots WHERE cleanup_run_id=%s ORDER BY id',$run['run_id']));
+    $check($phases===['before_cleanup','after_cleanup'],'Common growth observations missing');
     $check(wp_next_scheduled('kiwi_retention_cleanup_worker',[$key])===false,'Closed run was rescheduled');
     echo json_encode(['verified'=>true,'checks'=>$checks,'audit_id'=>$run['id'],'status'=>$run['status'],'wordpress'=>$wp_version]),"\n";exit;
 }

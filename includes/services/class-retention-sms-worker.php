@@ -35,7 +35,7 @@ class Kiwi_Retention_Sms_Worker extends Kiwi_Retention_Sms_Worker_Support
                 return $this->retry_start($triggered_by, 'stale_run_detection_failed');
             }
             $open = $this->run_repository->find_open_run_for_source($source_key);
-            if ($open !== null) { return $this->scheduled($open); }
+            if ($open !== null) { return $this->receipt_block_guard($open, $lock) ?? $this->scheduled($open); }
             $this->set_lock($source_key);
             try {
                 return $this->start($source_key, $triggered_by, $lock);
@@ -79,17 +79,63 @@ class Kiwi_Retention_Sms_Worker extends Kiwi_Retention_Sms_Worker_Support
             $run['gate_status'] = 'pending';
             $run['finished_at'] = null;
         }
+        if (empty($run['enabled'])) { return $this->start_disabled($run, $lock); }
         $id = $this->run_repository->create_run_with_source_lock($run, $lock);
         if ($id <= 0) { return $this->retry_start($trigger, 'run_audit_create_failed'); }
-        if (!empty($run['enabled']) && empty($run['dry_run'])) {
-            $this->capture_growth($run, 'before_cleanup');
+        $this->capture_growth($run, 'before_cleanup');
+        return $this->scheduled($run);
+    }
+
+    /** Publish the terminal disabled audit and both observations in one transaction. */
+    private function start_disabled(array $run, string $lock): array
+    {
+        global $wpdb;
+        $id = 0;
+        $transaction_started = false;
+        try {
+            if ((string) $wpdb->get_var('SELECT @@session.in_transaction') !== '0') {
+                throw new RuntimeException('sms_disabled_transaction_active');
+            }
+            $tables = $wpdb->get_var($wpdb->prepare("SELECT COUNT(*) FROM information_schema.TABLES
+                WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME IN (%s,%s) AND ENGINE='InnoDB'",
+                $this->run_repository->get_table_name(), $this->snapshots->get_table_name()));
+            if ((int) $tables !== 2) { throw new RuntimeException('sms_disabled_transaction_unavailable'); }
+            $transaction_started = true;
+            if ($wpdb->query('START TRANSACTION') === false) { throw new RuntimeException('sms_disabled_transaction_unavailable'); }
+            $connection = (int) $wpdb->get_var('SELECT CONNECTION_ID()');
+            $guard = new Kiwi_Database_Lock_Guard($lock, $connection);
+            $eligible = $wpdb->get_var($wpdb->prepare('SELECT COUNT(*) FROM ' . $run['source_table'] . ' WHERE created_at<%s', $run['cutoff_value']));
+            if ($eligible === null || (string) $wpdb->last_error !== '') { throw new RuntimeException('sms_growth_count_failed'); }
+            $run['eligible_rows'] = (int) $eligible;
+            $id = $this->run_repository->create_run_with_source_lock($run, $lock);
+            if ($id <= 0) { throw new RuntimeException('run_audit_create_failed'); }
+            $this->capture_growth($run, 'before_cleanup', $guard);
+            $this->capture_growth($run, 'after_cleanup', $guard);
+            if (!$this->run_repository->owns_source_creation_lock($run['source_key'], $lock)
+                || (int) $wpdb->get_var('SELECT CONNECTION_ID()') !== $connection
+                || (string) $wpdb->get_var('SELECT @@session.in_transaction') !== '1'
+                || $wpdb->query('COMMIT') === false) {
+                throw new RuntimeException('sms_disabled_commit_unconfirmed');
+            }
+        } catch (Throwable $error) {
+            if ($transaction_started) { $wpdb->query('ROLLBACK'); }
+            // A lost COMMIT acknowledgement can still leave the complete terminal admission durable.
+            try {
+                $stored = $id > 0 ? $this->run_repository->find_run_by_id($id) : null;
+                $phases = $stored ? $wpdb->get_var($wpdb->prepare('SELECT COUNT(DISTINCT snapshot_phase) FROM '
+                    . $this->snapshots->get_table_name() . ' WHERE source_key=%s AND cleanup_run_id=%s'
+                    . " AND snapshot_phase IN ('before_cleanup','after_cleanup')", $run['source_key'], $run['run_id'])) : 0;
+                $confirmed = $stored && $stored['run_id'] === $run['run_id'] && $stored['source_key'] === $run['source_key']
+                    && $stored['status'] === 'skipped' && $stored['worker_phase'] === 'cleanup_disabled'
+                    && $stored['finished_at'] === $run['finished_at'] && (int) $stored['enabled'] === 0 && (int) $phases === 2;
+            } catch (Throwable $read_error) { $confirmed = false; }
+            if (!$confirmed) { return $this->retry_start($run['triggered_by'], 'sms_disabled_start_unconfirmed'); }
         }
-        return !empty($run['enabled']) ? $this->scheduled($run)
-            : ['success' => true, 'run_id' => $run['run_id'], 'status' => 'skipped', 'error_code' => 'cleanup_disabled'];
+        return ['success' => true, 'run_id' => $run['run_id'], 'status' => 'skipped', 'error_code' => 'cleanup_disabled'];
     }
 
     /** The source lock serializes these lookups and makes a repeated callback idempotent. */
-    private function capture_growth(array $run, string $phase): void
+    private function capture_growth(array $run, string $phase, ?Kiwi_Database_Lock_Guard $guard = null): void
     {
         global $wpdb;
         $existing = $wpdb->get_var($wpdb->prepare('SELECT id FROM ' . $this->snapshots->get_table_name()
@@ -103,7 +149,7 @@ class Kiwi_Retention_Sms_Worker extends Kiwi_Retention_Sms_Worker_Support
         if ($eligible === null || (string) $wpdb->last_error !== '') { throw new RuntimeException('sms_growth_count_failed'); }
         if ($this->snapshots->capture_snapshot($source, $phase, (int) $run['retention_days_effective'], $run['cutoff_value'],
             (int) $eligible, $run['run_id'], (string) ($run['archive_batch_id'] ?? ''), (int) ($run['archived_rows'] ?? 0),
-            (int) ($run['deleted_rows'] ?? 0)) <= 0) { throw new RuntimeException('sms_growth_write_failed'); }
+            (int) ($run['deleted_rows'] ?? 0), $guard) <= 0) { throw new RuntimeException('sms_growth_write_failed'); }
     }
 
     public function run_worker(string $key): array
@@ -115,6 +161,8 @@ class Kiwi_Retention_Sms_Worker extends Kiwi_Retention_Sms_Worker_Support
             if ($lock === null || $this->has_worker_lock($key)) { return $this->scheduled([], 'worker_lock_active'); }
             $run = $this->run_repository->find_open_run_for_source($key);
             if (!$run) { return ['success' => true, 'status' => 'skipped', 'error_code' => 'no_open_run']; }
+            $blocked = $this->receipt_block_guard($run, $lock);
+            if ($blocked !== null) { return $blocked; }
             $this->set_worker_lock($key);
             $worker_lock = true;
             $started = $this->persist_checkpoint($run, ['worker_last_started_at' => $this->current_time_mysql()]);
@@ -133,6 +181,7 @@ class Kiwi_Retention_Sms_Worker extends Kiwi_Retention_Sms_Worker_Support
                     : $this->live_step($run, $state, $lock);
             }
             if ($run['worker_phase'] !== 'sms_statistics') { throw new RuntimeException('sms_phase_invalid'); }
+            if ((int) $run['worker_runs'] === 0) { $this->capture_growth($run, 'before_cleanup'); }
             if (Kiwi_Retention_Sms_Statistics::reconcile_group_schema($state)) {
                 $state = array_replace($state, $this->statistics->new_measurement($state['groups'], $state['tolerance'],
                     $state['group_schema'], $state['group_definition_schema']));
@@ -150,6 +199,7 @@ class Kiwi_Retention_Sms_Worker extends Kiwi_Retention_Sms_Worker_Support
                 foreach ($state['groups'] as $group) {
                     if ($group['before']['status'] !== 'passed') { $update['gate_status'] = 'blocked'; break; }
                 }
+                $this->capture_growth($run, 'after_cleanup');
             }
             if (!$this->run_repository->update_run_checkpoint((int) $run['id'], $update, $checkpoint)) {
                 return $this->scheduled($run, 'sms_audit_write_failed');
@@ -533,6 +583,7 @@ class Kiwi_Retention_Sms_Worker extends Kiwi_Retention_Sms_Worker_Support
             return $this->start_recheck($fresh, $state);
         }
         if ($result['status'] === 'failed') {
+            if (($result['reason'] ?? '') === 'sms_archive_receipt_invalid') { return $this->block_receipt($run, $lock); }
             return $this->audit_wait($run, $result['reason'] ?? 'sms_package_failed');
         }
         if (in_array($result['status'], ['more', 'wait'], true)) {
@@ -596,12 +647,58 @@ class Kiwi_Retention_Sms_Worker extends Kiwi_Retention_Sms_Worker_Support
             return $this->continue_with($run, $state, $run['worker_phase']);
         }
         unset($state['open_incident_cursor']);
-        $this->capture_growth($run, 'after_cleanup');
-        $stored = $this->store_progress($run, $state, 'completed', ['status' => 'completed',
-            'gate_status' => $this->release_status($state['groups']), 'finished_at' => $this->current_time_mysql()]);
+        $fields = ['status' => 'completed', 'gate_status' => $this->release_status($state['groups']),
+            'finished_at' => $this->current_time_mysql(), 'error_code' => '', 'error_message' => '',
+            'archive_integrity_check' => (int) $run['archived_rows'] > 0 ? 'receipt_verified_external_health_deferred' : ''];
+        try { $this->capture_growth($run, 'after_cleanup'); }
+        catch (Throwable $error) {
+            $fields['error_code'] = 'snapshot_after_failed';
+            $fields['error_message'] = 'Retention cleanup completed, but the after-cleanup growth snapshot could not be persisted.';
+        }
+        if (!$this->run_repository->owns_source_creation_lock($run['source_key'], $lock)) { return $this->audit_wait($run); }
+        $stored = $this->store_progress($run, $state, 'completed', $fields);
         if ($stored === null) { return $this->audit_wait($run); }
         $this->record_timeout_recovery((int) $stored['id'], $stored, $stored['source_key']);
-        return ['success' => true, 'run_id' => $run['run_id'], 'status' => 'completed', 'worker_phase' => 'completed'];
+        return ['success' => true, 'run_id' => $run['run_id'], 'status' => 'completed', 'worker_phase' => 'completed',
+            'error_code' => $stored['error_code'], 'error_message' => $stored['error_message']];
+    }
+
+    /** A durable receipt incident remains a stop even if its first audit-block acknowledgement failed. */
+    private function receipt_block_guard(array $run, string $lock): ?array
+    {
+        if ($run['status'] === 'blocked') { return $this->blocked_receipt_result($run); }
+        if (!empty($run['dry_run']) || empty($run['archive_batch_id'])) { return null; }
+        $incidents = $this->operational_event_service->get_open_incidents(['area' => 'retention',
+            'event_type' => 'retention_archive_receipt_invalid', 'reference_type' => 'retention_cleanup_run',
+            'reference_id' => $run['run_id']], 1);
+        if ($incidents === null) { return $this->audit_wait($run, 'sms_receipt_incident_lookup_failed'); }
+        return $incidents ? $this->block_receipt($run, $lock) : null;
+    }
+
+    private function block_receipt(array $run, string $lock): array
+    {
+        $fresh = $this->run_repository->find_run_by_id((int) $run['id']);
+        if (!$fresh || $fresh['finished_at'] !== null || $this->archive_scope($fresh) !== $this->archive_scope($run)
+            || $fresh['source_key'] !== $run['source_key'] || $fresh['source_table'] !== $run['source_table']
+            || $fresh['cutoff_column'] !== $run['cutoff_column'] || (int) $fresh['dry_run'] !== 0 || (int) $fresh['enabled'] !== 1
+            || !$this->run_repository->owns_source_creation_lock($run['source_key'], $lock)) { return $this->audit_wait($run); }
+        if ($fresh['status'] === 'blocked') { return $this->blocked_receipt_result($fresh); }
+        $saved = $this->record_invalid_receipt_incident($fresh, $fresh['archive_db_path'], 'sms_archive_receipt_invalid');
+        $stored = $this->persist_checkpoint($fresh, ['status' => 'blocked', 'worker_phase' => 'receipt_blocked',
+            'archive_integrity_check' => 'receipt_invalid', 'worker_last_finished_at' => $this->current_time_mysql(),
+            'error_code' => $saved ? 'archive_receipt_verification_failed' : 'archive_receipt_incident_persist_failed',
+            'error_message' => 'Persisted SMS archive receipt verification failed; cleanup requires controlled recovery.']);
+        return $stored === null ? $this->audit_wait($fresh) : $this->blocked_receipt_result($stored, false);
+    }
+
+    private function blocked_receipt_result(array $run, bool $retry_incident = true): array
+    {
+        if ($retry_incident && $run['error_code'] === 'archive_receipt_incident_persist_failed'
+            && $this->record_invalid_receipt_incident($run, $run['archive_db_path'], 'sms_archive_receipt_invalid')) {
+            $run = $this->persist_checkpoint($run, ['error_code' => 'archive_receipt_verification_failed']) ?? $run;
+        }
+        return ['success' => false, 'run_id' => $run['run_id'], 'status' => 'blocked',
+            'worker_phase' => $run['worker_phase'], 'error_code' => $run['error_code'], 'error_message' => $run['error_message']];
     }
 
     private function release_status(array $groups): string

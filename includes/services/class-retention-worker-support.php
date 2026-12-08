@@ -117,6 +117,37 @@ abstract class Kiwi_Retention_Worker_Support
         }
     }
 
+    protected function record_invalid_receipt_incident(
+        array $run,
+        string $archive_db_path,
+        string $reason_code
+    ): bool {
+        return $this->operational_event_service->record_failure([
+            'area' => 'retention',
+            'severity' => 'critical',
+            'event_type' => 'retention_archive_receipt_invalid',
+            'correlation_key' => 'retention_archive_receipt_' . hash(
+                'sha256',
+                (string) ($run['run_id'] ?? '') . ':' . basename($archive_db_path)
+            ),
+            'idempotency_key' => 'retention_archive_receipt_' . hash(
+                'sha256',
+                (string) ($run['run_id'] ?? '') . ':' . $reason_code
+            ),
+            'reference_type' => 'retention_cleanup_run',
+            'reference_id' => (string) ($run['run_id'] ?? ''),
+            'message' => 'Persisted SQLite receipt verification failed; MySQL deletion was blocked.',
+            'raw_error_text' => $reason_code,
+            'context' => [
+                'archive' => basename($archive_db_path),
+                'reason_code' => $reason_code,
+                'repair_attempted' => (string) ($run['archive_integrity_check'] ?? '')
+                    === 'receipt_repair_attempted',
+                'operator_review_within_workdays' => 1,
+            ],
+        ]);
+    }
+
     protected function finish_run(int $run_db_id, array $result): array
     {
         $update = array_merge($result, [

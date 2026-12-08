@@ -52,6 +52,10 @@ $until = static function (array $run, callable $condition) use ($step): array {
     throw new RuntimeException('Live run stopped before its expected checkpoint: ' . json_encode([$run['status'], $run['worker_phase'],
         $run['error_code'], $GLOBALS['sms_live_last_step'] ?? []]));
 };
+if (($argv[1] ?? '') === '--sms-parity') {
+    require __DIR__ . '/retention-sms-parity-engine.php';
+    return;
+}
 if (($argv[1] ?? '') === '--sms-version-recheck') {
     require __DIR__ . '/retention-sms-version-recheck-engine.php';
     return;
