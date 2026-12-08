@@ -119,18 +119,19 @@ class Kiwi_Retention_Sms_Worker extends Kiwi_Retention_Sms_Worker_Support
             }
         } catch (Throwable $error) {
             if ($transaction_started) { $wpdb->query('ROLLBACK'); }
-            // A lost COMMIT acknowledgement can still leave the complete terminal admission durable.
-            try {
-                $stored = $id > 0 ? $this->run_repository->find_run_by_id($id) : null;
-                $phases = $stored ? $wpdb->get_var($wpdb->prepare('SELECT COUNT(DISTINCT snapshot_phase) FROM '
-                    . $this->snapshots->get_table_name() . ' WHERE source_key=%s AND cleanup_run_id=%s'
-                    . " AND snapshot_phase IN ('before_cleanup','after_cleanup')", $run['source_key'], $run['run_id'])) : 0;
-                $confirmed = $stored && $stored['run_id'] === $run['run_id'] && $stored['source_key'] === $run['source_key']
-                    && $stored['status'] === 'skipped' && $stored['worker_phase'] === 'cleanup_disabled'
-                    && $stored['finished_at'] === $run['finished_at'] && (int) $stored['enabled'] === 0 && (int) $phases === 2;
-            } catch (Throwable $read_error) { $confirmed = false; }
-            if (!$confirmed) { return $this->retry_start($run['triggered_by'], 'sms_disabled_start_unconfirmed'); }
         }
+        // Even a reported-success COMMIT may be an empty replay after reconnection.
+        try {
+            if ($transaction_started && (string) $wpdb->get_var('SELECT @@session.in_transaction') === '1') { $wpdb->query('ROLLBACK'); }
+            $stored = $id > 0 ? $this->run_repository->find_run_by_id($id) : null;
+            $phases = $stored ? $wpdb->get_var($wpdb->prepare('SELECT COUNT(DISTINCT snapshot_phase) FROM '
+                . $this->snapshots->get_table_name() . ' WHERE source_key=%s AND cleanup_run_id=%s'
+                . " AND snapshot_phase IN ('before_cleanup','after_cleanup')", $run['source_key'], $run['run_id'])) : 0;
+            $confirmed = $stored && $stored['run_id'] === $run['run_id'] && $stored['source_key'] === $run['source_key']
+                && $stored['status'] === 'skipped' && $stored['worker_phase'] === 'cleanup_disabled'
+                && $stored['finished_at'] === $run['finished_at'] && (int) $stored['enabled'] === 0 && (int) $phases === 2;
+        } catch (Throwable $read_error) { $confirmed = false; }
+        if (!$confirmed) { return $this->retry_start($run['triggered_by'], 'sms_disabled_start_unconfirmed'); }
         return ['success' => true, 'run_id' => $run['run_id'], 'status' => 'skipped', 'error_code' => 'cleanup_disabled'];
     }
 

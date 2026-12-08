@@ -5,6 +5,23 @@ $case = $argv[2] ?? 'after-snapshot';
 class Sms_Parity_Test_Archive extends Kiwi_Retention_Sqlite_Archive_Service
 {
     public $corrupt_receipt = false;
+    public $corrupt_delete_receipt = false;
+    public function resolve_existing_archive_db_path_read_only(string $path): string
+    {
+        $resolved=parent::resolve_existing_archive_db_path_read_only($path);
+        $calls=array_column(debug_backtrace(DEBUG_BACKTRACE_IGNORE_ARGS,8),'function');
+        if ($this->corrupt_delete_receipt && in_array('delete_page',$calls,true) && in_array('checked_copies',$calls,true)) {
+            global $wpdb;
+            $deleted=$wpdb->get_var("SELECT MAX(deleted_rows) FROM {$wpdb->prefix}kiwi_retention_cleanup_runs WHERE source_key='sms_body_variant_assignments'");
+            if ((int)$deleted>0) {
+                $this->corrupt_delete_receipt=false;
+                $db=new PDO('sqlite:'.$resolved);
+                $db->exec("DELETE FROM archive_batch_rows WHERE source_pk=2");
+                $db=null;
+            }
+        }
+        return $resolved;
+    }
     public function verify_batch_receipt(array $source, string $path, string $batch, array $ids): array
     {
         $caller = debug_backtrace(DEBUG_BACKTRACE_IGNORE_ARGS, 2)[1]['function'] ?? '';
@@ -56,10 +73,10 @@ $timeoutActions = static fn(): array => array_column($wpdb->get_results($wpdb->p
 $events->record_failure(['area'=>'retention','severity'=>'error','event_type'=>'retention_cleanup_timeout',
     'correlation_key'=>'retention_' . $key,'idempotency_key'=>'parity_old_timeout','reference_type'=>'retention_cleanup_run',
     'reference_id'=>'parity_old_run','message'=>'Controlled old timeout']);
-if (in_array($case, ['disabled','preview','disabled-before-failure','disabled-after-failure','disabled-commit-ack','disabled-begin-ack','disabled-reconnect','disabled-nested'], true)) {
+if (in_array($case, ['disabled','preview','disabled-before-failure','disabled-after-failure','disabled-commit-ack','disabled-begin-ack','disabled-reconnect','disabled-commit-reconnect','disabled-nested'], true)) {
     $GLOBALS['retention_test_options']['kiwi_retention_settings'][$key]['enabled'] = $case === 'preview';
     $GLOBALS['retention_test_options']['kiwi_retention_settings'][$key]['dry_run'] = $case === 'preview';
-    if (in_array($case, ['disabled-commit-ack','disabled-begin-ack','disabled-reconnect'], true)) {
+    if (in_array($case, ['disabled-commit-ack','disabled-begin-ack','disabled-reconnect','disabled-commit-reconnect'], true)) {
         $wpdb = new class($wpdb, $case, $database) {
             private $inner;
             private $mode;
@@ -71,8 +88,9 @@ if (in_array($case, ['disabled','preview','disabled-before-failure','disabled-af
             public function __get($name) { return $this->inner->$name; }
             public function __set($name, $value): void { $this->inner->$name = $value; }
             public function __call($name, $args) {
-                if ($this->mode === 'disabled-reconnect' && $name === 'query' && str_starts_with($args[0], 'INSERT INTO ' . $this->inner->prefix . 'kiwi_retention_table_growth_snapshots')
-                    && ++$this->observations === 2) {
+                $switch = $name === 'query' && !$this->lost && (($this->mode === 'disabled-commit-reconnect' && strtoupper(trim($args[0])) === 'COMMIT')
+                    || ($this->mode === 'disabled-reconnect' && str_starts_with($args[0], 'INSERT INTO ' . $this->inner->prefix . 'kiwi_retention_table_growth_snapshots') && ++$this->observations === 2));
+                if ($switch) {
                     $credentials=json_decode(file_get_contents(getenv('KIWI_RETENTION_TEST_CREDENTIALS_FILE')),true,512,JSON_THROW_ON_ERROR);
                     $this->old_connection=$this->inner->pdo;
                     $this->inner->pdo=new PDO($credentials['dsn'].';dbname='.$this->database,$credentials['username'],$credentials['password'],[PDO::ATTR_ERRMODE=>PDO::ERRMODE_EXCEPTION]);
@@ -85,7 +103,7 @@ if (in_array($case, ['disabled','preview','disabled-before-failure','disabled-af
             }
         };
     }
-    if (in_array($case, ['disabled-begin-ack','disabled-reconnect'], true)) {
+    if (in_array($case, ['disabled-begin-ack','disabled-reconnect','disabled-commit-reconnect'], true)) {
         $result=$plugin->run_retention_cleanup_scheduler_daily()['source_results'][$key];
         if ($wpdb->old_connection instanceof PDO) { $wpdb->old_connection->rollBack(); $wpdb->old_connection=null; }
         et_check($wpdb->lost && !empty($result['retry_source']) && (string)$wpdb->get_var('SELECT @@session.in_transaction')==='0'
@@ -125,7 +143,8 @@ if (in_array($case, ['disabled','preview','disabled-before-failure','disabled-af
     $measurements = $wpdb->get_results($wpdb->prepare('SELECT eligible_rows_at_cutoff FROM ' . $snapshotTable . ' WHERE cleanup_run_id=%s ORDER BY id', $run['run_id']), ARRAY_A);
     et_check(array_map('intval',array_column($measurements,'eligible_rows_at_cutoff')) === [2,2], 'Both observations retain the actual age-candidate count');
 } elseif (str_starts_with($case, 'receipt')) {
-    $archive->corrupt_receipt = true;
+    $archive->corrupt_receipt = $case !== 'receipt-delete';
+    $archive->corrupt_delete_receipt = $case === 'receipt-delete';
     if ($case === 'receipt-event-failure') {
         $wpdb->pdo->exec("CREATE TRIGGER parity_event_failure BEFORE INSERT ON {$eventTable} FOR EACH ROW BEGIN
             IF NEW.event_type='retention_archive_receipt_invalid' THEN SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='controlled parity event refusal'; END IF; END");
@@ -142,9 +161,11 @@ if (in_array($case, ['disabled','preview','disabled-before-failure','disabled-af
     } else { $run = $start(); }
     $run = $until($run, static fn(array $r): bool => $r['status'] === 'blocked');
     $frozen = $run;
+    $expectedDeleted=$case==='receipt-delete'?1:0;
+    $expectedOriginals=$case==='receipt-delete'?array_values(array_filter($originalBefore,static fn(array $row):bool=>(int)$row['id']!==1)):$originalBefore;
     et_check($run['worker_phase'] === 'receipt_blocked' && $run['finished_at'] === null && $run['archive_integrity_check'] === 'receipt_invalid'
-        && (int)$run['deleted_rows'] === 0 && $wpdb->get_results('SELECT * FROM ' . $source['source_table'] . ' ORDER BY id', ARRAY_A) === $originalBefore,
-        'A genuinely removed SQLite receipt blocks the stored run before deleting any original');
+        && (int)$run['deleted_rows'] === $expectedDeleted && $wpdb->get_results('SELECT * FROM ' . $source['source_table'] . ' ORDER BY id', ARRAY_A) === $expectedOriginals,
+        'A genuinely removed SQLite receipt blocks the stored run before deleting any further original');
     if ($case === 'receipt-event-failure') {
         et_check($run['error_code'] === 'archive_receipt_incident_persist_failed' && $receiptEvents() === [], 'Missing incident persistence is recorded on the blocked audit');
         $wpdb->pdo->exec('DROP TRIGGER parity_event_failure');

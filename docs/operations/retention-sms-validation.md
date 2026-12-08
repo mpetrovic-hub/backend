@@ -63,6 +63,8 @@ The receipt fixture actually removes an exact current SQLite receipt at the post
 
 Preview and disabled fixtures compare full original rows and summary values, require both growth observations with the actual candidate count, and check absent archive creation/recovery. Refused observations roll back the entire disabled admission. Test adapters lose actual BEGIN/COMMIT acknowledgements or switch to a second real MariaDB connection before an observation INSERT; no orphan rows or open disabled audit may remain. A caller-owned transaction is neither committed nor rolled back. These controlled local faults are not Production repairs or permission to restore an archive.
 
+Two additional boundaries are `disabled-commit-reconnect` (a successful empty COMMIT on a new connection must not acknowledge rolled-back admission) and `receipt-delete` (remove a confirmed receipt under the held generation lock after an earlier deletion has committed; the remaining packet must block without rotating its receipt identity). Their pre-fix cases reproduce the corresponding gaps. Both original-content changes and valid newer archive versions must still follow the ordinary recopy/recheck path.
+
 ## Full first-run profile
 
 `--sms-scale full interrupted` creates 659,321 eligible originals plus 26,175 cutoff-equal/recent rows. Twenty-four gaps in the original IDs put the frozen upper key at 685,520, matching the first Production scope size. A later old import above that frozen key must remain. The deterministic data represents 126 groups, about 92 groups in each 500-ID page, all original columns, UTF-8/quotes/newlines, seven nontrivial counters and approximately 1 KiB of synthetic JSON context per original. It contains no customer content. Source dates span January through August 2026; the frozen cutoff is `2026-08-30 00:00:00` in the controlled WordPress calendar.
@@ -87,6 +89,8 @@ KIWI_SMS_SCALE_PARITY=1 php -d memory_limit=3072M tests/retention-engagement-tes
 Acceptance requires exact final totals, no frozen eligible originals left, byte-identical protected originals, unchanged summary counters/rates, an independently computed full-column source/archive fingerprint, an exact current batch receipt and unique deletion-manifest owner for every deleted ID, 500-ID maximum packages, final passed findings and retained initial baselines for all groups, and SQLite `integrity_check=ok`. A profile containing 659,321 IDs or a few sampled pages is not a completed full-flow test. Local elapsed times do not establish Hosting CPU/I/O limits, customer latency or a Production ETA.
 
 ## Controlled deployment and rollback
+
+Before a separately approved rollback, inspect the current SMS status. Older SMS code does not understand the new durable receipt-block contract and must not consume a `blocked/receipt_blocked` run. Keep stop-compatible code until the operator approves controlled recovery or a safe no-open-run boundary; do not reset or discard the blocked checkpoint to make rollback possible.
 
 1. Keep merge and deployment separately authorized. Record the reviewed artifact/commit and all local evidence before publication. No SQL schema migration or new persistent checkpoint format is introduced.
 2. Immediately before approved deployment, read actual installed code, source settings, open run ID, phase, cutoff, upper key, archive path, counts and current protection. A historical snapshot identifying run 323 is not proof it remains open at rollout time. Never reopen failed run 310 or erase progress/receipts.
