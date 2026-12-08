@@ -164,13 +164,16 @@ et_check(et_sms_batch_step($f)['status'] === 'recheck', 'Changed receipt metadat
 et_check((int)$other->query('SELECT COUNT(*) FROM '.$f['source']['source_table'])->fetchColumn()===1,
     'A receipt with a different frozen cutoff cannot authorize an original deletion');
 et_sms_batch_confirm_basis($f);
-$finished = et_sms_batch_complete($f);
+$invalidReceipt = et_sms_batch_step($f);
+$retained = $f['repo']->find_run_by_id($f['run_id']);
 $nosql = new PDO('sqlite:'.$f['path']);
 $currentBatch = $nosql->query('SELECT _archive_batch_id FROM '.$f['source']['source_table'])->fetchColumn();
 $cutoff = $nosql->query('SELECT cutoff_value FROM archive_batches WHERE archive_batch_id='.$nosql->quote($currentBatch))->fetchColumn();
-et_check($currentBatch !== $copied['archive_batch_id'] && $cutoff === $finished['cutoff_value']
-    && (int)$finished['archived_rows']===1 && (int)$finished['deleted_rows']===1,
-    'A new committed receipt in the same generation repairs the affected live copy without counting its ID again');
+et_check($invalidReceipt['status'] === 'failed' && $invalidReceipt['reason'] === 'sms_archive_receipt_invalid'
+    && $currentBatch === $copied['archive_batch_id'] && $cutoff === '2026-07-01 00:00:00'
+    && (int)$retained['archived_rows']===1 && (int)$retained['deleted_rows']===0
+    && (int)$other->query('SELECT COUNT(*) FROM '.$f['source']['source_table'])->fetchColumn()===1,
+    'A confirmed receipt with an invalid frozen cutoff cannot be bypassed by rotating its batch identity');
 $nosql = null;
 
 $f = et_sms_batch_fixture();
