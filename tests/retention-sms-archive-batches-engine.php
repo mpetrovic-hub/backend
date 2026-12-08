@@ -409,10 +409,15 @@ et_check(et_sms_batch_step($f)['status'] === 'recheck', 'Missing receipt or payl
 et_check((int)$other->query('SELECT COUNT(*) FROM '.$f['source']['source_table'])->fetchColumn()===2,
     'Neither a missing single-ID receipt nor a missing archive row authorizes DELETE');
 et_sms_batch_confirm_basis($f);
-$repaired = et_sms_batch_complete($f);
+$beforeBlock = $f['repo']->find_run_by_id($f['run_id']);
+$blocked = et_sms_batch_step($f);
+$retained = $f['repo']->find_run_by_id($f['run_id']);
 $nosql = new PDO('sqlite:'.$f['path']);
-$repairedCount = $nosql->query('SELECT COUNT(*) FROM '.$f['source']['source_table'].' s JOIN archive_batch_rows r
+$remainingProofs = $nosql->query('SELECT COUNT(*) FROM '.$f['source']['source_table'].' s JOIN archive_batch_rows r
     ON r.archive_batch_id=s._archive_batch_id AND r.source_pk=s._source_pk')->fetchColumn();
-et_check((int)$repairedCount===2 && (int)$repaired['archived_rows']===2 && (int)$repaired['deleted_rows']===2,
-    'A fresh snapshot transaction restores both missing individual proofs in the chosen generation before deletion');
+et_check($blocked['status']==='failed' && $blocked['reason']==='sms_archive_receipt_invalid'
+    && (int)$remainingProofs===0 && (int)$retained['archived_rows']===2 && (int)$retained['deleted_rows']===0
+    && $retained['gate_results_json']===$beforeBlock['gate_results_json']
+    && (int)$other->query('SELECT COUNT(*) FROM '.$f['source']['source_table'])->fetchColumn()===2,
+    'Missing confirmed individual proofs retain the original packet and originals for controlled recovery');
 $nosql = null;
