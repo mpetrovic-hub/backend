@@ -11,15 +11,19 @@ class Kiwi_Sms_Body_Variant_Service
     private $config;
     private $repository;
     private $archive_reader;
+    private $deletions;
+    private $complete_archive_proof;
 
     public function __construct(
         Kiwi_Config $config,
         Kiwi_Sms_Body_Variant_Repository $repository,
-        ?Kiwi_Retention_Archive_Reader $archive_reader = null
+        ?Kiwi_Retention_Archive_Reader $archive_reader = null,
+        ?Kiwi_Retention_Sms_Deletion_Evidence $deletions = null
     ) {
         $this->config = $config;
         $this->repository = $repository;
         $this->archive_reader = $archive_reader;
+        $this->deletions = $deletions;
     }
 
     public function build_variant_body(
@@ -192,12 +196,19 @@ class Kiwi_Sms_Body_Variant_Service
     /** A lost original can hide a second matching code. Only a live or a verified later row supplies its current codes. */
     private function lookup_depends_on_missing_original(Kiwi_Retention_Archive_Reader $reader, array $source, array $paths): bool
     {
+        $deletions = $this->deletions ?? new Kiwi_Retention_Sms_Deletion_Evidence();
+        $token = $deletions->protected_read_token();
+        $basis = $token === null ? null : $reader->basis();
+        if ($token !== null && $deletions->protected_read_token() !== $token) {
+            throw new RuntimeException('sms_deletion_audit_changed');
+        }
+        if ($token !== null && $this->complete_archive_proof === [$token, $basis]) { return false; }
+        $this->complete_archive_proof = null;
         $deadline = microtime(true) + $this->config->get_retention_worker_time_limit_seconds();
         $request_limit = (int)ini_get('max_execution_time');
         if ($request_limit > 0 && isset($_SERVER['REQUEST_TIME_FLOAT'])) {
             $deadline = min($deadline, (float)$_SERVER['REQUEST_TIME_FLOAT'] + $request_limit);
         }
-        $deletions = new Kiwi_Retention_Sms_Deletion_Evidence();
         foreach ($this->missing_archive_originals($reader, $deletions, $source, $paths, $deadline) as [$missing_path, $ids, $audit_id]) {
             if (microtime(true) >= $deadline) { throw new RuntimeException('archive_code_search_timeout'); }
             $absent = $this->repository->missing_original_ids($ids);
@@ -213,6 +224,12 @@ class Kiwi_Sms_Body_Variant_Service
                     if ($audit_id === null || ($replacement['audit_id'] ?? 0) <= $audit_id) { return true; }
                 }
             }
+        }
+        if ($token !== null) {
+            if ($reader->basis() !== $basis || $deletions->protected_read_token() !== $token) {
+                throw new RuntimeException('sms_deletion_audit_changed');
+            }
+            $this->complete_archive_proof = [$token, $basis];
         }
         return false;
     }

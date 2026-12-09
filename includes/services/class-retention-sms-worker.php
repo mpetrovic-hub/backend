@@ -8,6 +8,8 @@ require_once __DIR__ . '/class-retention-sms-worker-support.php';
 /** One source-owned run freezes its cutoff, candidate ceiling and settings at admission. */
 class Kiwi_Retention_Sms_Worker extends Kiwi_Retention_Sms_Worker_Support
 {
+    private $active_source_lock;
+    private $active_connection;
     private $statistics;
     private $snapshots;
     private $archive_step_row_limit = null;
@@ -155,11 +157,14 @@ class Kiwi_Retention_Sms_Worker extends Kiwi_Retention_Sms_Worker_Support
 
     public function run_worker(string $key): array
     {
+        global $wpdb;
         $lock = null;
         $worker_lock = false;
         try {
             $lock = $this->run_repository->acquire_source_creation_lock($key);
             if ($lock === null || $this->has_worker_lock($key)) { return $this->scheduled([], 'worker_lock_active'); }
+            $this->active_source_lock = $lock;
+            $this->active_connection = (string)$wpdb->get_var('SELECT CONNECTION_ID()');
             $run = $this->run_repository->find_open_run_for_source($key);
             if (!$run) { return ['success' => true, 'status' => 'skipped', 'error_code' => 'no_open_run']; }
             $blocked = $this->receipt_block_guard($run, $lock);
@@ -172,6 +177,7 @@ class Kiwi_Retention_Sms_Worker extends Kiwi_Retention_Sms_Worker_Support
             }
             $run = $started;
             unset($started);
+            $this->statistics->begin_worker_read_scope($key, $lock);
             $state = json_decode($run['gate_results_json'], true, 512, JSON_THROW_ON_ERROR);
             if (($state['version'] ?? 0) !== 1 || !isset($state['progress']['phase'], $state['groups'], $state['tolerance'])) {
                 throw new RuntimeException('sms_audit_invalid');
@@ -225,6 +231,8 @@ class Kiwi_Retention_Sms_Worker extends Kiwi_Retention_Sms_Worker_Support
                 'status' => 'failed', 'gate_status' => 'blocked',
                 'error_code' => 'sms_statistics_failed', 'error_message' => 'The SMS statistics audit could not be verified.']);
         } finally {
+            $this->statistics->end_worker_read_scope();
+            $this->active_source_lock = $this->active_connection = null;
             if ($worker_lock) { $this->clear_worker_lock($key); }
             if (is_string($lock)) { $this->run_repository->release_source_creation_lock($lock); }
         }
@@ -729,6 +737,12 @@ class Kiwi_Retention_Sms_Worker extends Kiwi_Retention_Sms_Worker_Support
 
     private function persist_checkpoint(array $run, array $update): ?array
     {
+        global $wpdb;
+        if ($this->active_source_lock !== null
+            && ((string)$wpdb->get_var('SELECT CONNECTION_ID()') !== $this->active_connection
+                || !$this->run_repository->owns_source_creation_lock($run['source_key'], $this->active_source_lock))) {
+            return null;
+        }
         $prior = $this->run_repository->checkpoint_for_stored_run($run);
         $expected = $this->run_repository->checkpoint_after_update($update, $prior);
         try {

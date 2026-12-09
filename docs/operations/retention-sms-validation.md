@@ -65,6 +65,23 @@ Preview and disabled fixtures compare full original rows and summary values, req
 
 Two additional boundaries are `disabled-commit-reconnect` (a successful empty COMMIT on a new connection must not acknowledge rolled-back admission) and `receipt-delete` (remove a confirmed receipt under the held generation lock after an earlier deletion has committed; the remaining packet must block without rotating its receipt identity). Their pre-fix cases reproduce the corresponding gaps. Both original-content changes and valid newer archive versions must still follow the ordinary recopy/recheck path.
 
+## Large historical Sales profile
+
+The large first-run profile below does not populate confirmed historical NTH Sales. It cannot alone establish bounded Sales processing on a large existing deletion history. Run this additional public scheduler/worker profile with real MariaDB/SQLite and fresh PHP processes:
+
+```sh
+php tests/retention-engagement-tests.php --sms-sales-budget
+php tests/retention-engagement-tests.php --sms-sales-budget proof
+php -d memory_limit=512M tests/retention-engagement-tests.php --sms-sales-scale smoke
+php -d memory_limit=512M tests/retention-engagement-tests.php --sms-sales-scale full
+```
+
+`full` prepares 659,321 synthetic historical deletion IDs with real complete SQLite snapshots/receipts, at least 32 million JSON bytes, 300 existing confirmed NTH Sales with self-contained original-MO evidence, 4,242 new candidates and 26,176 protected originals across 126 groups. The actual NTH Sale decoder/original-lookup path must process those Sales; no substitute proof provider or production content is used. It introduces a deliberate Summary deficit, persists five processed Sales, kills only the owned fresh PHP child during the next callback's second Sale, confirms the old durable cursor/hash, then resumes through the public source/worker entries to completion. The final checks cover all original fields, exact unique deletion receipts, all counters/rates, protected rows, unchanged history, archive integrity and ordinary timeout recovery. `smoke` executes the same flow with 5,000 historical IDs, 40 candidates and 100 protected originals; it still has 300 historical Sales.
+
+Record `SALES_SCALE_FIXTURE`, `SALES_SCALE_PROGRESS` and `SALES_SCALE_RESULT`; `KIWI_SMS_SALES_RESULT` can point to a private result file. The report separates actual callback computation and driver wall time, includes real Sale/history read counts, memory limits/peaks and the saved pre-abort cursor. It excludes Cron sleep and cannot establish a Production ETA. The baseline regression is the same `--sms-sales-budget` test with `KIWI_RETENTION_TEST_CODE_ROOT` naming the previous reviewed source; its whole-page behavior must fail the partial-cursor assertion. The `proof` case separately checks full-history changes outside the requested ID, changed/missing archive rows, source-lock loss/reacquisition, reconnects and MySQL-first hits.
+
+When testing a Windows checkout on Linux, use a private source copy whose unchanged read-brake C/library bytes match its existing manifest. Normalize the C source to LF in that private copy only when the resulting SHA-256 exactly matches `source_sha256`; never change the manifest or production bundle to bypass its verification.
+
 ## Full first-run profile
 
 `--sms-scale full interrupted` creates 659,321 eligible originals plus 26,175 cutoff-equal/recent rows. Twenty-four gaps in the original IDs put the frozen upper key at 685,520, matching the first Production scope size. A later old import above that frozen key must remain. The deterministic data represents 126 groups, about 92 groups in each 500-ID page, all original columns, UTF-8/quotes/newlines, seven nontrivial counters and approximately 1 KiB of synthetic JSON context per original. It contains no customer content. Source dates span January through August 2026; the frozen cutoff is `2026-08-30 00:00:00` in the controlled WordPress calendar.

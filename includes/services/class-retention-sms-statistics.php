@@ -15,14 +15,29 @@ class Kiwi_Retention_Sms_Statistics
     private $deletions;
     private $sales;
     private $checked_group_schema;
+    private $runs;
 
     public function __construct(Kiwi_Retention_Archive_Reader $reader, Kiwi_Retention_Cleanup_Run_Repository $runs,
-        Kiwi_Sms_Confirmed_Sale_History $sales)
+        Kiwi_Sms_Confirmed_Sale_History $sales, ?Kiwi_Retention_Sms_Deletion_Evidence $deletions = null)
     {
         $this->source = Kiwi_Retention_Source_Registry::sms_body_variant_assignments();
         $this->reader = $reader;
-        $this->deletions = new Kiwi_Retention_Sms_Deletion_Evidence($runs);
+        $this->runs = $runs;
+        $this->deletions = $deletions ?? new Kiwi_Retention_Sms_Deletion_Evidence($runs);
         $this->sales = $sales;
+    }
+
+    /** Reuse is confined to this connection-owned worker invocation, never an interactive lookup. */
+    public function begin_worker_read_scope(string $source, string $lock): void
+    {
+        $this->deletions->begin_read_scope(function () use ($source, $lock): bool {
+            return $this->runs->owns_source_creation_lock($source, $lock);
+        });
+    }
+
+    public function end_worker_read_scope(): void
+    {
+        $this->deletions->end_read_scope();
     }
 
     public static function group_key(array $row): array
@@ -393,7 +408,8 @@ class Kiwi_Retention_Sms_Statistics
             if (!isset($progress['sale_max'])) {
                 $progress['sale_max'] = $this->sales->max_sale_id();
             }
-            $sales = $this->sales->confirmed_sales_page(array_keys($services), $progress['cursor'], $progress['sale_max'], $limit);
+            // One original lookup is the safe unit: measure() checks its deadline before starting another.
+            $sales = $this->sales->confirmed_sales_page(array_keys($services), $progress['cursor'], $progress['sale_max'], 1);
         }
         if (!$sales) {
             $progress['phase'] = 'measure';
