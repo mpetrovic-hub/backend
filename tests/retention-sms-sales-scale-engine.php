@@ -3,7 +3,8 @@
 require_once __DIR__ . '/retention-sms-test-support.php';
 require_once __DIR__ . '/retention-sms-sales-fixture.php';
 $full = ($argv[2] ?? '') === 'full';
-$historyCount = $full ? 659321 : 5000;
+$historyCount = $full ? 660902 : 5000;
+$historySplit = $full ? 249000 : 2500;
 $candidateCount = $full ? 4242 : 40;
 $protectedCount = $full ? 26176 : 100;
 $saleCount = 300;
@@ -41,17 +42,22 @@ $flush=static function()use(&$packet,&$packetNumber,&$manifest,$f,$source,$path)
     foreach($members as $entry){$manifest[]=['batch_id'=>$batch]+$entry;}$packet=[];
 };
 for($i=1;$i<=$historyCount;$i++){
-    $id=$i+min(24,intdiv($i,27472));$date=(new DateTimeImmutable('2026-01-01'))->modify('+'.intdiv($i-1,2747).' days')->format('Y-m-d').' 01:00:00';
-    $row=$rowFor($id,$i,$date);hash_update($historicalDigest,$canonical($row));if($i<=$saleCount)$saleOriginals[]=$row;
+    $id=$i+intdiv($i*24,$historyCount);$date=(new DateTimeImmutable('2026-01-01'))->modify('+'.intdiv($i-1,2747).' days')->format('Y-m-d').' 01:00:00';
+    $row=$rowFor($id,$i,$date);hash_update($historicalDigest,$canonical($row));if($i>$historySplit&&$i<=$historySplit+$saleCount)$saleOriginals[]=$row;
     $packet[]=$row;if(count($packet)===500)$flush();
 }
 $flush();$f['lock']->release($lock['handle']);$historyMax=$id;$historicalFingerprint=hash_final($historicalDigest);
-$manifestCount=count($manifest);$historyState=['deleted_batches'=>$manifest];$historyBytes=strlen(json_encode($historyState));
-$historical=$f['runs']->create_run(['run_id'=>'sales201-history','source_key'=>$source['source_key'],'source_table'=>$table,
-    'status'=>'completed','worker_phase'=>'completed','enabled'=>1,'dry_run'=>0,'started_at'=>'2026-11-30 00:00:00',
-    'finished_at'=>'2026-11-30 01:00:00','archived_rows'=>$historyCount,'deleted_rows'=>$historyCount,
-    'archive_db_path'=>$path,'gate_results_json'=>$historyState]);
-unset($manifest,$historyState,$packet,$row);
+$historicalAudits=[];$manifestCounts=[];$historyBytes=0;
+foreach([['older',0,$historySplit,'failed'],['newer',$historySplit,$historyCount,'completed']] as [$name,$from,$to,$status]){
+    $entries=array_values(array_filter($manifest,static fn($e)=>($n=hexdec(substr($e['batch_id'],-8)))>$from/500&&$n<=ceil($to/500)));
+    $historyState=['deleted_batches'=>$entries];$historyBytes+=strlen(json_encode($historyState));
+    $historical=$f['runs']->create_run(['run_id'=>'sales201-history-'.$name,'source_key'=>$source['source_key'],'source_table'=>$table,
+        'status'=>$status,'worker_phase'=>$status,'enabled'=>1,'dry_run'=>0,'started_at'=>'2026-11-30 00:00:00',
+        'finished_at'=>'2026-11-30 01:00:00','archived_rows'=>$to-$from,'deleted_rows'=>$to-$from,
+        'archive_db_path'=>$path,'gate_results_json'=>$historyState]);
+    $historicalAudits[]=$historical;$manifestCounts[$historical]=count($entries);
+}
+unset($manifest,$historyState,$entries,$packet,$row);
 et_check(!$full||$historyBytes>=32000000,'Historical JSON reaches the selected profile size: '.$historyBytes.' bytes');
 foreach($saleOriginals as $i=>$row){sms_sales_fixture_sale($row,$i+1,'2026-12-01 01:00:00');$g=Kiwi_Retention_Sms_Statistics::group_id($row);foreach($groups as &$group){if(Kiwi_Retention_Sms_Statistics::group_id($group['key'])===$g){++$group['counts']['conv'];break;}}unset($group);}
 unset($saleOriginals,$row);
@@ -71,7 +77,7 @@ $insert($rows);unset($rows,$row);$frozenMax=$historyMax+$candidateCount+$protect
 $deficitGroup=null;foreach($groups as $g=>$group){$eligible=$wpdb->get_var($wpdb->prepare('SELECT COUNT(*) FROM '.$table.' WHERE variant_key=%s AND created_at<%s',$group['key']['variant_key'],'2026-09-10 00:00:00'));if((int)$eligible>0&&$group['counts']['conv']>2){$deficitGroup=$g;break;}}
 foreach($groups as $g=>$group){$counts=$group['counts'];if($g===$deficitGroup)$counts['conv']-=min(50,$counts['conv']);$wpdb->insert($summary,$group['key']+sms_test_summary_values($counts)+['created_at'=>'2026-01-01','updated_at'=>'2026-12-09']);}
 $protectedDigest=hash_init('sha256');foreach($wpdb->pdo->query('SELECT * FROM '.$table.' WHERE created_at>=\'2026-09-10 00:00:00\' ORDER BY id',PDO::FETCH_ASSOC) as $row)hash_update($protectedDigest,$canonical($row));$protectedFingerprint=hash_final($protectedDigest);
-$oldHash=$wpdb->get_var('SELECT SHA2(gate_results_json,256) FROM '.$f['runs']->get_table_name().' WHERE id='.$historical);
+$oldHashes=[];foreach($historicalAudits as $audit)$oldHashes[$audit]=$wpdb->get_var('SELECT SHA2(gate_results_json,256) FROM '.$f['runs']->get_table_name().' WHERE id='.$audit);
 (new Kiwi_Operational_Event_Service())->record_failure(['area'=>'retention','severity'=>'error','event_type'=>'retention_cleanup_timeout',
     'correlation_key'=>'retention_sms_body_variant_assignments','idempotency_key'=>'sales201-old-timeout',
     'reference_type'=>'retention_cleanup_run','reference_id'=>'sales201-earlier','message'=>'Controlled earlier timeout']);
@@ -91,8 +97,9 @@ for($step=0;$step<500;$step++){
         if(($state['progress']['phase']??null)==='archive'&&$state['progress']['cursor']>=$historyMax)$context['row_budget']=1;
         if(($state['progress']['phase']??null)==='evidence'){
             $auditCursor=$state['progress']['audit_cursor']??[];
-            $context['row_budget']=!isset($auditCursor['active'])&&(int)($auditCursor['last_id']??0)>=$historical
-                ?1:min(50000,max(1,$manifestCount-(int)($auditCursor['active']['offset']??0)));
+            $nextAudit=$auditCursor['active']['id']??null;
+            if($nextAudit===null)foreach($historicalAudits as $audit){if($audit>(int)($auditCursor['last_id']??0)){$nextAudit=$audit;break;}}
+            $context['row_budget']=$nextAudit===null?1:min(50000,max(1,$manifestCounts[$nextAudit]-(int)($auditCursor['active']['offset']??0)));
         }
     }
     if(($state['progress']['phase']??null)==='sales'){
@@ -134,11 +141,12 @@ $query=$pdo->query('SELECT * FROM "'.$table.'" WHERE _source_pk>'.$historyMax.' 
 while($row=$query->fetch(PDO::FETCH_ASSOC)){$id=(int)$row['_source_pk'];if(($owners[$id]??null)!==$row['_archive_batch_id'])throw new RuntimeException('Wrong deletion receipt owner');$receipt->execute([$row['_archive_batch_id'],$id,$source['source_key'],$table,$path]);if((int)$receipt->fetchColumn()!==1)throw new RuntimeException('Missing exact new receipt');hash_update($digest,$canonical($row));++$verified;}
 $ownedIds=array_map('intval',array_keys($owners));sort($ownedIds);
 et_check($verified===$candidateCount&&$ownedIds===$candidateIds&&hash_final($digest)===$candidateFingerprint,'Every new archived/deleted original has its full payload and exact current receipt');
-et_check($wpdb->get_var('SELECT SHA2(gate_results_json,256) FROM '.$f['runs']->get_table_name().' WHERE id='.$historical)===$oldHash,'The large historical audit is unchanged');
+foreach($oldHashes as $audit=>$hash)et_check($wpdb->get_var('SELECT SHA2(gate_results_json,256) FROM '.$f['runs']->get_table_name().' WHERE id='.$audit)===$hash,'The historical audit '.$audit.' is unchanged');
 et_check($pdo->query('PRAGMA integrity_check')->fetchColumn()==='ok','The complete resulting archive passes integrity_check');
 $lifecycle=$wpdb->get_col("SELECT lifecycle_action FROM t72_kiwi_operational_events WHERE correlation_key='retention_sms_body_variant_assignments' ORDER BY id");
 et_check($lifecycle===['raised','resolved'],'Durable success produces the ordinary idempotent timeout recovery');
 $result=['profile'=>$full?'full':'smoke','historical_ids'=>$historyCount,'historical_json_bytes'=>$historyBytes,'historical_sales'=>$saleCount,
+    'historical_audits'=>count($historicalAudits),'history_split'=>[$historySplit,$historyCount-$historySplit],
     'new_candidates'=>$candidateCount,'protected_rows'=>$protectedCount,'hard_abort'=>true,'saved_sales_cursor'=>$salesCheckpoint['cursor'],
     'callbacks'=>count($records),'callback_seconds'=>array_sum(array_column($records,'seconds')),'wall_seconds'=>microtime(true)-$started,
     'max_callback_seconds'=>max(array_column($records,'seconds')),'max_php_bytes'=>max(array_column($records,'peak_php_bytes')),

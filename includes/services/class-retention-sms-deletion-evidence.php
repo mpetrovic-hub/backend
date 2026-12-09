@@ -94,8 +94,10 @@ final class Kiwi_Retention_Sms_Deletion_Evidence
         $before = null;
         do {
             if (microtime(true) >= $deadline) { throw new RuntimeException('archive_code_search_timeout'); }
+            // An omitted cached manifest must be consumed before a different audit can evict it.
+            $page_size = $this->page_entries_run === null ? self::PAGE_SIZE : 1;
             $cursor = $before === null ? '' : ' AND id<%d';
-            $args = $before === null ? [$source, self::PAGE_SIZE] : [$source, $before, self::PAGE_SIZE];
+            $args = $before === null ? [$source, $page_size] : [$source, $before, $page_size];
             $projection_args = [];
             $projection = $this->page_manifest_projection($projection_args);
             $rows = $this->read_rows($wpdb->prepare('SELECT ' . self::AUDIT_FIELDS . ',' . $projection
@@ -115,7 +117,7 @@ final class Kiwi_Retention_Sms_Deletion_Evidence
                     }
                 }
             }
-        } while (count($rows) === self::PAGE_SIZE);
+        } while (count($rows) === $page_size);
     }
 
     /** A persisted cursor bounds visits to individual batches, including inside a large run. */
@@ -381,6 +383,7 @@ final class Kiwi_Retention_Sms_Deletion_Evidence
         };
         $last_id = 0;
         do {
+            $page_size = $this->page_entries_run === null ? self::PAGE_SIZE : 1;
             // Interactive lookup selects only the requested file and batch. The worker can join all rows in a single visit.
             $projection_args = [];
             $projection = $this->page_manifest_projection($projection_args);
@@ -389,7 +392,7 @@ final class Kiwi_Retention_Sms_Deletion_Evidence
                     AND JSON_CONTAINS(IF(JSON_VALID(gate_results_json),gate_results_json,'{}'),
                         JSON_OBJECT('batch_id',%s),'$.deleted_batches')=1 ORDER BY id LIMIT %d",
                 ...array_merge($projection_args, [Kiwi_Retention_Source_Registry::SOURCE_SMS_BODY_VARIANT_ASSIGNMENTS,
-                    $archive_path, $last_id, $batch_id, self::PAGE_SIZE])
+                    $archive_path, $last_id, $batch_id, $page_size])
             ));
             foreach ($rows as $run) {
                 $this->load_entries($run);
@@ -398,7 +401,7 @@ final class Kiwi_Retention_Sms_Deletion_Evidence
                 }
                 $last_id = (int) $run['id'];
             }
-        } while (count($rows) === self::PAGE_SIZE);
+        } while (count($rows) === $page_size);
         return $found;
     }
 
