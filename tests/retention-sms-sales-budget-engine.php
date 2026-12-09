@@ -2,7 +2,7 @@
 
 require_once __DIR__ . '/retention-sms-test-support.php';
 require_once __DIR__ . '/retention-sms-sales-fixture.php';
-$root = sys_get_temp_dir() . '/kiwi-sms-sales-' . bin2hex(random_bytes(8));
+$root = sys_get_temp_dir() . '/kiwi-sms192-scale-budget-' . bin2hex(random_bytes(8));
 mkdir($root . '/sqlite', 0700, true);
 $GLOBALS['engagement_test_now'] = '2026-11-28 17:57:54';
 sms_test_create_tables();
@@ -42,6 +42,30 @@ if (($argv[2] ?? '') === 'proof') {
 }
 $started = $f['plugin']->run_retention_cleanup_scheduler_daily()['source_results'][$f['key']];
 et_check(!empty($started['run_id']), 'The public source scheduler admits the frozen cleanup');
+if (in_array($argv[2] ?? '', ['old-to-new','new-to-old'],true)) {
+    $otherCode=getenv('KIWI_SMS_OTHER_CODE_ROOT');
+    if(!is_string($otherCode)||!is_dir($otherCode.'/includes'))throw new RuntimeException('An explicit reviewed compatibility snapshot is required');
+    $initial=($argv[2]==='old-to-new')?$otherCode:ABSPATH;
+    $final=($argv[2]==='old-to-new')?ABSPATH:$otherCode;
+    $context=['database'=>$database,'root'=>$root,'now'=>$GLOBALS['engagement_test_now'],'cron'=>[],'action'=>'worker','row_budget'=>1];
+    for($i=0;$i<40;$i++){
+        $record=sms_test_child($context,$root.'/context.json',$initial);
+        $run=$f['runs']->find_open_run_for_source($f['key']);$state=json_decode($run['gate_results_json'],true);
+        if(($state['progress']['phase']??null)==='sales')break;
+    }
+    et_check(($state['progress']['phase']??null)==='sales','The initial version reaches its durable Sales cursor');
+    $context['row_budget']=3;sms_test_child($context,$root.'/context.json',$initial);
+    $run=$f['runs']->find_open_run_for_source($f['key']);$state=json_decode($run['gate_results_json'],true);
+    et_check((int)$state['progress']['cursor']===3,'The initial version stores exactly three Sales in the existing format');
+    $identity=$run['run_id'];$context['row_budget']=50000;
+    for($i=0;$i<30&&$run['finished_at']===null;$i++){
+        sms_test_child($context,$root.'/context.json',$final);$run=$f['runs']->find_run_by_id((int)$run['id']);
+    }
+    et_check($run['run_id']===$identity&&$run['status']==='completed'&&(int)$run['deleted_rows']===2,
+        'The other version resumes the same saved Sales cursor through full cleanup');
+    et_check((int)$wpdb->get_var('SELECT conv FROM '.$summary)===8,'Cross-version Sales continuation does not double-count conversions');
+    return;
+}
 $f['config']->seconds=1;
 $wpdb->sms_sale_delay_us=220000;
 $first = $f['plugin']->run_retention_cleanup_worker($f['key']);
