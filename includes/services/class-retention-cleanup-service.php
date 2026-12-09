@@ -1795,8 +1795,10 @@ class Kiwi_Retention_Cleanup_Service extends Kiwi_Retention_Worker_Support
     protected function sms_worker(): Kiwi_Retention_Sms_Worker
     {
         $reader = new Kiwi_Retention_Archive_Reader($this->archive_service, $this->archive_lock, $this->corruption_safety_gate);
-        $assignments = new Kiwi_Sms_Body_Variant_Service($this->config, new Kiwi_Sms_Body_Variant_Repository(), $reader);
-        $statistics = new Kiwi_Retention_Sms_Statistics($reader, $this->run_repository, Kiwi_Nth_Sms_Sale_Evidence::for_assignments($assignments));
+        $deletions = new Kiwi_Retention_Sms_Deletion_Evidence($this->run_repository);
+        $assignments = new Kiwi_Sms_Body_Variant_Service($this->config, new Kiwi_Sms_Body_Variant_Repository(), $reader, $deletions);
+        $statistics = new Kiwi_Retention_Sms_Statistics($reader, $this->run_repository,
+            Kiwi_Nth_Sms_Sale_Evidence::for_assignments($assignments), $deletions);
         return new Kiwi_Retention_Sms_Worker(
             $statistics, $this->config, $this->source_registry, $this->run_repository,
             $this->archive_service, $this->operational_event_service,

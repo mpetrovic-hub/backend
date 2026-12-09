@@ -17,10 +17,65 @@ final class Kiwi_Retention_Sms_Deletion_Evidence
     private $page_entries_run = null;
     private $page_entries_manifest_hash = null;
     private $page_entries_gate_hash = null;
+    private $read_scope_guard;
+    private $read_scope = 0;
+    private $read_scope_connection;
+    private $read_scope_valid = false;
 
     public function __construct(?Kiwi_Retention_Cleanup_Run_Repository $runs = null)
     {
         $this->runs = $runs ?? new Kiwi_Retention_Cleanup_Run_Repository();
+    }
+
+    public function begin_read_scope(callable $guard): void
+    {
+        global $wpdb;
+        $this->read_scope_guard = $guard;
+        $this->read_scope_valid = false;
+        $this->read_scope_connection = (string)$wpdb->get_var('SELECT CONNECTION_ID()');
+        if (!ctype_digit($this->read_scope_connection) || (int)$this->read_scope_connection < 1
+            || (string)$wpdb->last_error !== '' || !$guard()) { throw new RuntimeException('sms_source_lock_lost'); }
+        ++$this->read_scope;
+        $this->read_scope_valid = true;
+    }
+
+    public function end_read_scope(): void
+    {
+        $this->read_scope_guard = null;
+        $this->read_scope_valid = false;
+        $this->read_scope_connection = null;
+        $this->page_entries = [];
+        $this->page_entries_signature = $this->page_entries_run = null;
+        $this->page_entries_manifest_hash = $this->page_entries_gate_hash = null;
+    }
+
+    /** Full state tokens include changes outside a previously visited manifest page. */
+    public function protected_read_token(): ?string
+    {
+        global $wpdb;
+        if ($this->read_scope_guard === null) { return null; }
+        $this->assert_read_scope();
+        $rows = $this->read_rows($wpdb->prepare('SELECT ' . self::AUDIT_FIELDS
+            . ",SHA2(COALESCE(gate_results_json,''),256) AS gate_hash,CONNECTION_ID() AS connection_id
+            FROM {$this->runs->get_table_name()} WHERE source_key=%s AND dry_run=0 ORDER BY id",
+            Kiwi_Retention_Source_Registry::SOURCE_SMS_BODY_VARIANT_ASSIGNMENTS));
+        foreach ($rows as $row) {
+            if (!is_string($row['gate_hash']) || preg_match('/^[a-f0-9]{64}$/D', $row['gate_hash']) !== 1
+                || (string)$row['connection_id'] !== $this->read_scope_connection) { throw new RuntimeException('sms_deletion_audit_read_failed'); }
+        }
+        $this->assert_read_scope();
+        return hash('sha256', json_encode([$this->read_scope, $this->read_scope_connection, $rows], JSON_THROW_ON_ERROR));
+    }
+
+    private function assert_read_scope(): void
+    {
+        global $wpdb;
+        if (!$this->read_scope_valid || !(($this->read_scope_guard)())
+            || (string)$wpdb->get_var('SELECT CONNECTION_ID()') !== $this->read_scope_connection
+            || (string)$wpdb->last_error !== '') {
+            $this->read_scope_valid = false;
+            throw new RuntimeException('sms_source_lock_lost');
+        }
     }
 
     public function visit(callable $visitor, ?callable $incomplete = null): void
@@ -39,21 +94,30 @@ final class Kiwi_Retention_Sms_Deletion_Evidence
         $before = null;
         do {
             if (microtime(true) >= $deadline) { throw new RuntimeException('archive_code_search_timeout'); }
+            // An omitted cached manifest must be consumed before a different audit can evict it.
+            $page_size = $this->page_entries_run === null ? self::PAGE_SIZE : 1;
             $cursor = $before === null ? '' : ' AND id<%d';
-            $args = $before === null ? [$source, self::PAGE_SIZE] : [$source, $before, self::PAGE_SIZE];
-            $rows = $this->read_rows($wpdb->prepare('SELECT ' . self::AUDIT_FIELDS . ',' . self::MANIFEST
-                . " AS manifest FROM {$this->runs->get_table_name()} WHERE source_key=%s AND dry_run=0 AND deleted_rows>0
-                {$cursor} ORDER BY id DESC LIMIT %d", ...$args));
+            $args = $before === null ? [$source, $page_size] : [$source, $before, $page_size];
+            $projection_args = [];
+            $projection = $this->page_manifest_projection($projection_args);
+            $rows = $this->read_rows($wpdb->prepare('SELECT ' . self::AUDIT_FIELDS . ',' . $projection
+                . " FROM {$this->runs->get_table_name()} WHERE source_key=%s AND dry_run=0 AND deleted_rows>0
+                {$cursor} ORDER BY id DESC LIMIT %d", ...array_merge($projection_args, $args)));
             foreach ($rows as $run) {
                 $before = (int) $run['id'];
-                foreach ($this->entries($run, (string) $run['manifest']) as $batch) {
+                $batches = [];
+                $this->load_entries($run);
+                foreach ($this->page_entries as $batch) {
                     if (isset($batch['error'])) { throw new RuntimeException($batch['error']); }
-                    foreach (array_chunk($batch['ids'], 500) as $ids) {
-                        yield [(string) $run['archive_db_path'], $batch['batch_id'], $ids, (int)$run['id']];
+                    foreach ($batch['ids'] as $id) { $batches[$batch['batch_id']][] = $id; }
+                }
+                foreach ($batches as $batch_id => $members) {
+                    foreach (array_chunk($members, 500) as $ids) {
+                        yield [(string) $run['archive_db_path'], (string)$batch_id, $ids, (int)$run['id']];
                     }
                 }
             }
-        } while (count($rows) === self::PAGE_SIZE);
+        } while (count($rows) === $page_size);
     }
 
     /** A persisted cursor bounds visits to individual batches, including inside a large run. */
@@ -92,37 +156,8 @@ final class Kiwi_Retention_Sms_Deletion_Evidence
         }
         foreach ($page as $run) {
             if ($limit === 0) { return false; }
-            $manifest = $run['manifest'];
-            $gate_hash = $run['gate_hash'];
-            $reused = (string) $run['manifest_reused'] === '1';
-            unset($run['manifest'], $run['gate_hash'], $run['manifest_reused']);
-            if (!is_string($gate_hash) || preg_match('/^[a-f0-9]{64}$/D', $gate_hash) !== 1) {
-                throw new RuntimeException('sms_deletion_audit_read_failed');
-            }
-            if ($reused && ($this->page_entries_run !== $run || $this->page_entries_gate_hash !== $gate_hash
-                || $this->page_entries_manifest_hash === null)) {
-                throw new RuntimeException('sms_deletion_audit_read_failed');
-            }
-            $manifest_hash = $reused ? $this->page_entries_manifest_hash : hash('sha256', (string) $manifest);
             $offset = $resume['offset'] ?? 0;
-            $signature = hash('sha256', json_encode($run, JSON_THROW_ON_ERROR) . $manifest_hash);
-            if ($resume !== null && (($resume['signature'] ?? null) !== $signature || !is_int($offset) || $offset < 1)) {
-                throw new RuntimeException('sms_deletion_audit_changed');
-            }
-            // Recheck the complete stored-state token and audit fields on every page.
-            // Reuse only the validation of that exact unchanged value within this instance.
-            if ($this->page_entries_signature !== $signature || $this->page_entries_gate_hash !== $gate_hash) {
-                $this->page_entries = [];
-                $this->page_entries_signature = null;
-                $this->page_entries_run = null;
-                $this->page_entries_manifest_hash = null;
-                $this->page_entries_gate_hash = null;
-                $this->page_entries = $this->entries($run, (string) $manifest);
-                $this->page_entries_signature = $signature;
-                $this->page_entries_run = $run;
-                $this->page_entries_manifest_hash = $manifest_hash;
-            }
-            $this->page_entries_gate_hash = $gate_hash;
+            $signature = $this->load_entries($run, $resume);
             $entries = $this->page_entries;
             if ($offset >= count($entries)) { throw new RuntimeException('sms_deletion_audit_cursor_invalid'); }
             foreach (array_slice($entries, $offset, $limit) as $entry) {
@@ -142,6 +177,42 @@ final class Kiwi_Retention_Sms_Deletion_Evidence
         return $cursor['last_id'] === $cursor['max_id'];
     }
 
+
+    /** One validated manifest, guarded by its complete stored value and audit identity. */
+    private function load_entries(array &$run, ?array $resume = null): string
+    {
+        $manifest = $run['manifest'];
+        $gate_hash = $run['gate_hash'];
+        $reused = (string) $run['manifest_reused'] === '1';
+        unset($run['manifest'], $run['gate_hash'], $run['manifest_reused']);
+        if (!is_string($gate_hash) || preg_match('/^[a-f0-9]{64}$/D', $gate_hash) !== 1) {
+            throw new RuntimeException('sms_deletion_audit_read_failed');
+        }
+        if ($reused && ($this->page_entries_run !== $run || $this->page_entries_gate_hash !== $gate_hash
+            || $this->page_entries_manifest_hash === null)) {
+            throw new RuntimeException('sms_deletion_audit_read_failed');
+        }
+        $manifest_hash = $reused ? $this->page_entries_manifest_hash : hash('sha256', (string) $manifest);
+        $signature = hash('sha256', json_encode($run, JSON_THROW_ON_ERROR) . $manifest_hash);
+        if ($resume !== null && (($resume['signature'] ?? null) !== $signature || !is_int($resume['offset'] ?? null) || $resume['offset'] < 1)) {
+            throw new RuntimeException('sms_deletion_audit_changed');
+        }
+        // Recheck the complete stored-state token and audit fields on every page.
+        // Reuse only the validation of that exact unchanged value within this instance.
+        if ($this->page_entries_signature !== $signature || $this->page_entries_gate_hash !== $gate_hash) {
+            $this->page_entries = [];
+            $this->page_entries_signature = null;
+            $this->page_entries_run = null;
+            $this->page_entries_manifest_hash = null;
+            $this->page_entries_gate_hash = null;
+            $this->page_entries = $this->entries($run, (string) $manifest);
+            $this->page_entries_signature = $signature;
+            $this->page_entries_run = $run;
+            $this->page_entries_manifest_hash = $manifest_hash;
+        }
+        $this->page_entries_gate_hash = $gate_hash;
+        return $signature;
+    }
 
     /** Reread the complete change token, but return the large value only when validation is needed. */
     private function page_manifest_projection(array &$projection_args): string
@@ -188,6 +259,7 @@ final class Kiwi_Retention_Sms_Deletion_Evidence
             return [['group' => null, 'error' => 'sms_deletion_manifest_missing']];
         }
         $valid = [];
+        $group_values = [];
         $issues = [];
         $owner = [];
         $slots = 0;
@@ -195,6 +267,12 @@ final class Kiwi_Retention_Sms_Deletion_Evidence
         $source = Kiwi_Retention_Source_Registry::sms_body_variant_assignments();
         foreach ($batches as $batch) {
             $group = $this->group($batch['group'] ?? null);
+            if ($group !== null) {
+                // Share only byte-identical group values; native comparison semantics do not change.
+                $raw_group = json_encode($group, JSON_THROW_ON_ERROR);
+                $group_values[$raw_group] = $group_values[$raw_group] ?? $group;
+                $group = $group_values[$raw_group];
+            }
             $key = $this->group_key($group);
             $ids = $batch['ids'] ?? null;
             if (!is_array($ids) || array_values($ids) !== $ids) {
@@ -305,22 +383,25 @@ final class Kiwi_Retention_Sms_Deletion_Evidence
         };
         $last_id = 0;
         do {
+            $page_size = $this->page_entries_run === null ? self::PAGE_SIZE : 1;
             // Interactive lookup selects only the requested file and batch. The worker can join all rows in a single visit.
-            $rows = $this->read_rows($wpdb->prepare('SELECT ' . self::AUDIT_FIELDS . ',' . self::MANIFEST . " AS manifest FROM {$this->runs->get_table_name()}
+            $projection_args = [];
+            $projection = $this->page_manifest_projection($projection_args);
+            $rows = $this->read_rows($wpdb->prepare('SELECT ' . self::AUDIT_FIELDS . ',' . $projection . " FROM {$this->runs->get_table_name()}
                 WHERE source_key=%s AND dry_run=0 AND BINARY archive_db_path=BINARY %s AND id>%d
                     AND JSON_CONTAINS(IF(JSON_VALID(gate_results_json),gate_results_json,'{}'),
                         JSON_OBJECT('batch_id',%s),'$.deleted_batches')=1 ORDER BY id LIMIT %d",
-                Kiwi_Retention_Source_Registry::SOURCE_SMS_BODY_VARIANT_ASSIGNMENTS, $archive_path, $last_id, $batch_id, self::PAGE_SIZE
+                ...array_merge($projection_args, [Kiwi_Retention_Source_Registry::SOURCE_SMS_BODY_VARIANT_ASSIGNMENTS,
+                    $archive_path, $last_id, $batch_id, $page_size])
             ));
             foreach ($rows as $run) {
-                $manifest = (string) $run['manifest'];
-                unset($run['manifest']);
-                foreach ($this->entries($run, $manifest) as $entry) {
+                $this->load_entries($run);
+                foreach ($this->page_entries as $entry) {
                     $this->deliver($run, $entry, $match, $incomplete);
                 }
                 $last_id = (int) $run['id'];
             }
-        } while (count($rows) === self::PAGE_SIZE);
+        } while (count($rows) === $page_size);
         return $found;
     }
 

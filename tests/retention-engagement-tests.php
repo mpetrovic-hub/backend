@@ -97,6 +97,10 @@ final class Engagement_Test_Wpdb
     public $read_result_bytes = 0;
     public $maximum_limit = 0;
     public $source_page_delay_us = 0;
+    public $sms_sale_delay_us = 0;
+    public $sms_sale_reads = 0;
+    public $sms_history_reads = 0;
+    public $sms_sales_hook;
     public $last_failure_code = 0;
     public $fail_summary_reads = false;
     public $fail_after_reads = false;
@@ -136,6 +140,13 @@ final class Engagement_Test_Wpdb
     }
     public function get_results(string $sql, $output = ARRAY_A): array
     {
+        if (strpos($sql, 'FROM t72_kiwi_nth_flow_transactions WHERE sale_reference') !== false) {
+            ++$this->sms_sale_reads;
+            if ($this->sms_sales_hook !== null) { ($this->sms_sales_hook)($this->sms_sale_reads); }
+            if ($this->sms_sale_delay_us > 0) { usleep($this->sms_sale_delay_us); }
+        }
+        if (strpos($sql, 'AS manifest') !== false && strpos($sql, 'deleted_rows>0') !== false
+            && strpos($sql, 'ORDER BY id DESC LIMIT') !== false) { ++$this->sms_history_reads; }
         if (preg_match('/LIMIT (\d+)\s*$/i', $sql, $match)) { $this->maximum_limit = max($this->maximum_limit, (int) $match[1]); }
         if ($this->source_page_delay_us > 0 && strpos($sql, 'SELECT e.*') === 0) { usleep($this->source_page_delay_us); }
         $this->last_error = '';
@@ -1846,6 +1857,14 @@ $admin->exec('CREATE DATABASE ' . $database . ' CHARACTER SET utf8mb4 COLLATE ut
 $wpdb = new Engagement_Test_Wpdb(et_connection($settings, $database));
 $other = et_connection($settings, $database);
 try {
+    if (($argv[1] ?? '') === '--sms-sales-scale') {
+        require __DIR__ . '/retention-sms-sales-scale-engine.php';
+        return;
+    }
+    if (($argv[1] ?? '') === '--sms-sales-budget') {
+        require __DIR__ . '/retention-sms-sales-budget-engine.php';
+        return;
+    }
     if (in_array('--sms-continuation', $argv, true)) {
         require __DIR__ . '/retention-sms-continuation-engine.php';
         return;
