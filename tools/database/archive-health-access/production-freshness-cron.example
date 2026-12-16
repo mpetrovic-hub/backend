@@ -1,0 +1,3 @@
+# Hostinger's single independent daily archive-health job. Schedule is UTC.
+# Use the schedule fields and the command separately in the hosting control panel.
+0 5 * * * /bin/sh /home/u367252972/bin/kiwi-archive-health-freshness
