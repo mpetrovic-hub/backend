@@ -52,6 +52,46 @@ function et_sms_variant2_live(PDO $observer, array $fixture): array
     return array_map('intval', $rows);
 }
 
+foreach (['membership', 'tagged-copy', 'tagged-copy-only-batch'] as $remaining_proof) {
+    $f = et_sms_batch_fixture(true);
+    $first = et_sms_batch_insert($f, 2, $f['passed_group']);
+    foreach ([4, 6, 8] as $id) { et_sms_batch_insert($f, $id, $f['passed_group']); }
+    if ($remaining_proof !== 'tagged-copy-only-batch') {
+        $older = ['id'=>100, 'transaction_id'=>'older_tx_100', 'visible_token'=>'older_sms_100'] + $first;
+        $f['archive']->archive_snapshot_batch($f['source'], [$older], '2026-07-14 00:00:00', 'prior-edition', $f['path']);
+    }
+    $f['archive']->after_commit = static function (): void {
+        throw new RuntimeException('fixture_lost_sqlite_commit_ack');
+    };
+    et_check(et_sms_batch_step($f, 4)['status'] === 'failed', 'The fixture loses the acknowledgement of a committed copy');
+    $f['archive']->after_commit = null;
+    $run = $f['repo']->find_run_by_id($f['run_id']);
+    $batch = $run['archive_batch_id'];
+    $archive = new PDO('sqlite:' . $f['path']);
+    $archive->prepare('DELETE FROM archive_batches WHERE archive_batch_id=?')->execute([$batch]);
+    $archive->exec('DELETE FROM ' . $f['source']['source_table'] . ' WHERE _source_pk=2');
+    if ($remaining_proof !== 'membership') {
+        $archive->prepare('DELETE FROM archive_batch_rows WHERE archive_batch_id=?')->execute([$batch]);
+    }
+    $archive = null;
+    $corrupted_bytes = hash_file('sha256', $f['path']);
+    $blocked = et_sms_batch_step($f, 1);
+    $returned = $f['repo']->find_run_by_id($f['run_id']);
+    $archive = new PDO('sqlite:' . $f['path']);
+    $binding = $archive->prepare('SELECT 1 FROM archive_batches WHERE archive_batch_id=?');
+    $binding->execute([$batch]);
+    $first_payload = $archive->query('SELECT 1 FROM ' . $f['source']['source_table'] . ' WHERE _source_pk=2');
+    $pending = et_state($returned)['pending_archive'];
+    et_check($blocked === ['status'=>'failed', 'reason'=>'sms_archive_receipt_invalid']
+        && hash_file('sha256', $f['path']) === $corrupted_bytes
+        && $binding->fetchColumn() === false && $first_payload->fetchColumn() === false
+        && $pending === et_state($run)['pending_archive'] && array_keys($pending['members']) === [2, 4, 6, 8]
+        && (int) $returned['archived_rows'] === 0 && (int) $returned['deleted_rows'] === 0
+        && et_sms_variant2_live($other, $f) === [2, 4, 6, 8],
+        "Orphaned {$remaining_proof} prevents any archive rewrite after losing copy acknowledgement, even beyond the next ID");
+    $binding = $first_payload = $archive = null;
+}
+
 foreach (['receipt', 'payload'] as $missing) {
     $f = et_sms_variant2_packet();
     et_check(et_sms_batch_step($f, 50)['status'] === 'more', 'Fifty of 173 confirmed copies can be deleted in a smaller callback');
