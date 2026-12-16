@@ -255,11 +255,14 @@ final class Kiwi_Retention_Sms_Archive_Batches extends Kiwi_Retention_Sms_Worker
         $reader = new Kiwi_Retention_Archive_Reader($this->archive_service,$this->archive_lock,$this->corruption_safety_gate);
         try {
             $pdo = $reader->open($path,$handle);
-            $rows = $reader->receipted_rows($source,$path,$ids);
             $statement = $pdo->prepare('SELECT cutoff_column,cutoff_value,source_key,source_table,status,finished_at,
                 archive_db_path,archived_rows FROM archive_batches WHERE archive_batch_id=?');
             $statement->execute([$run['archive_batch_id']]);
             $binding = $statement->fetch(PDO::FETCH_ASSOC);
+            if (!$binding && !$this->requires_group_release($run)) {
+                $this->assert_batch_not_written($pdo, $source, $run['archive_batch_id'], $ids);
+            }
+            $rows = $reader->receipted_rows($source,$path,$ids);
             if ($binding && !$this->requires_group_release($run)) {
                 $this->assert_batch_receipts($pdo, $source, $run, $binding, $ids, $rows);
             }
@@ -271,6 +274,24 @@ final class Kiwi_Retention_Sms_Archive_Batches extends Kiwi_Retention_Sms_Worker
             }
             return $rows;
         } finally { $reader->close(); }
+    }
+
+    private function assert_batch_not_written(PDO $pdo, array $source, string $batch, array $ids): void
+    {
+        // A missing batch record can still leave receipts or tagged copies after an interrupted run.
+        $receipt = $pdo->prepare('SELECT 1 FROM archive_batch_rows WHERE archive_batch_id=? LIMIT 1');
+        $receipt->execute([$batch]);
+        if ($receipt->fetchColumn() !== false) { throw new RuntimeException('sms_archive_receipt_invalid'); }
+
+        $table = Kiwi_Retention_Archive_Reader::identifier($source['source_table']);
+        $exists = $pdo->prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?");
+        $exists->execute([$table]);
+        if ($exists->fetchColumn() === false) { return; }
+        $marks = implode(',', array_fill(0, count($ids), '?'));
+        $payload = $pdo->prepare('SELECT 1 FROM "' . $table . '" WHERE _source_pk IN (' . $marks . ')
+            AND _archive_batch_id=? LIMIT 1');
+        $payload->execute(array_merge($ids, [$batch]));
+        if ($payload->fetchColumn() !== false) { throw new RuntimeException('sms_archive_receipt_invalid'); }
     }
 
     private function assert_batch_receipts(PDO $pdo, array $source, array $run, array $binding, array $ids, array $copies): void
