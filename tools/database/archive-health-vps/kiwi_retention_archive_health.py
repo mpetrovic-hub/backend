@@ -26,6 +26,8 @@ SERVICE = 'kiwi-retention-archive-health.service'
 GROUP = '/system.slice/' + SERVICE
 REQUEST_LIMIT = 16384
 RESPONSE_LIMIT = 262144
+SSH_DIAGNOSTIC_LIMIT = 4096
+FAIL_MESSAGE_LIMIT = 300
 GENERATION = re.compile(r'kiwi_retention_archive_[0-9]{4}(?:_part_(?:[2-9]|[1-9][0-9]+))?\.sqlite\Z')
 RESULT_FIELDS = ('schema_version', 'attempt_id', 'generation', 'received_bytes', 'sha256',
                  'transfer_complete', 'check', 'check_completed', 'outcome')
@@ -43,9 +45,35 @@ class HealthError(Exception):
 
 
 class TransportExit(HealthError):
-    def __init__(self, code):
-        super().__init__('SSH operation did not finish successfully.')
+    def __init__(self, action, code, stderr, request_sent):
         self.code = code
+        self.request_sent = request_sent
+        message = f'SSH-Aktion {action} fehlgeschlagen (Exit {code})'
+        cause = ssh_failure_cause(code, stderr)
+        super().__init__(f'{message}: {cause}.' if cause else f'{message}.')
+
+
+def ssh_failure_cause(code, stderr):
+    """Recognize known SSH and remote-shell failures without emitting foreign bytes."""
+    starter = rb'(?:/[a-zA-Z0-9._-]+)+/kiwi-archive-health-ssh'
+    for line in stderr.split(b'\n'):
+        if (code == 126 and re.fullmatch(rb'(?:ba)?sh: line [0-9]+: ' + starter + rb': Permission denied', line)
+                or code in (2, 126) and re.fullmatch(rb'/bin/sh: [0-9]+: cannot open ' + starter + rb': Permission denied', line)):
+            return 'Startskript konnte wegen fehlender Berechtigung nicht gestartet werden'
+        if (code == 127 and re.fullmatch(rb'(?:ba)?sh: line [0-9]+: ' + starter + rb': No such file or directory', line)
+                or code in (2, 127) and re.fullmatch(rb'/bin/sh: [0-9]+: cannot open ' + starter + rb': No such file', line)):
+            return 'Startskript fehlt'
+        if code != 255:
+            continue
+        if line == b'Host key verification failed.':
+            return 'Host-Key-Prüfung gescheitert'
+        if re.fullmatch(rb'[^ :\x00-\x1f]+@[^ :\x00-\x1f]+: Permission denied \(publickey\)\.', line):
+            return 'Anmeldung mit dem SSH-Schlüssel fehlgeschlagen'
+        if re.fullmatch(rb'ssh: connect to host [a-zA-Z0-9_.:%-]+ port [0-9]+: Connection refused', line):
+            return 'SSH-Verbindung abgelehnt'
+        if re.fullmatch(rb'ssh: connect to host [a-zA-Z0-9_.:%-]+ port [0-9]+: Connection timed out', line):
+            return 'Zeitlimit beim SSH-Verbindungsaufbau überschritten'
+    return None
 
 
 @dataclass(frozen=True)
@@ -335,6 +363,8 @@ class ProcessTransport:
             os.set_blocking(pipe.fileno(), False)
             selector.register(pipe, event)
         sent = 0
+        stderr = bytearray()
+        stderr_truncated = False
         try:
             while selector.get_map():
                 remaining = deadline - time.monotonic()
@@ -343,7 +373,13 @@ class ProcessTransport:
                 for key, event in selector.select(min(remaining, .2)):
                     pipe = key.fileobj
                     if pipe is process.stdin:
-                        sent += os.write(pipe.fileno(), payload[sent:])
+                        try:
+                            sent += os.write(pipe.fileno(), payload[sent:])
+                        except BrokenPipeError:
+                            # An early peer exit may still have usable stderr and a real exit code.
+                            selector.unregister(pipe)
+                            pipe.close()
+                            continue
                         if sent == len(payload):
                             selector.unregister(pipe)
                             pipe.close()
@@ -354,14 +390,22 @@ class ProcessTransport:
                             pipe.close()
                         elif pipe is process.stdout:
                             receive(block)
-                        # stderr is drained and discarded, never an unbounded diagnostic buffer.
+                        else:
+                            available = SSH_DIAGNOSTIC_LIMIT - len(stderr)
+                            stderr.extend(block[:available])
+                            stderr_truncated |= len(block) > available
             remaining = deadline - time.monotonic()
             if remaining <= 0:
                 raise HealthError('SSH operation did not finish successfully.')
             exit_code = process.wait(timeout=remaining)
             if exit_code != 0:
-                raise TransportExit(exit_code)
-        except (OSError, subprocess.TimeoutExpired) as error:
+                lines = bytes(stderr)
+                if stderr_truncated:
+                    lines = lines.rpartition(b'\n')[0]
+                raise TransportExit(action, exit_code, lines, request_sent=sent == len(payload))
+            if sent != len(payload):
+                raise HealthError('SSH request could not be sent completely.')
+        except (OSError, subprocess.TimeoutExpired):
             raise HealthError('SSH operation could not complete.') from None
         finally:
             selector.close()
@@ -567,19 +611,25 @@ class ArchiveHealthRunner:
 
     def failure(self, attempt, phase, error, request=None, directory=None, result_ready=False):
         confirmed = False
+        message = str(error)
         if not result_ready and not error.uncertain:
+            # The PHP transport limits the field in UTF-8 bytes.
+            report = message.encode('utf-8')[:FAIL_MESSAGE_LIMIT].decode('utf-8', 'ignore')
             failed = {'schema_version': 1, 'attempt_id': attempt if request else None,
-                      'phase': phase if request else 'start', 'reason_code': error.reason, 'message': str(error)}
+                      'phase': phase if request else 'start', 'reason_code': error.reason,
+                      'message': report if report.strip() else 'Archive check failed.'}
             try:
                 ack = self.transport.control('fail', failed, self.limits.control_seconds)
                 confirmed = self.failed(ack, request)
+            except TransportExit as reporting_error:
+                message += ' ' + str(reporting_error)
             except (HealthError, OSError, ValueError):
                 pass
         if confirmed and directory is not None:
             self.cleanup(directory, attempt)
-        self.safe_log(attempt, phase, str(error) + (' Failure confirmed.' if confirmed else ' Retained for manual inspection.'))
+        self.safe_log(attempt, phase, message + (' Failure confirmed.' if confirmed else ' Retained for manual inspection.'))
         return {'schema_version': 1, 'result': 'failed' if confirmed else 'uncertain', 'attempt_id': attempt,
-                'phase': phase, 'failure_confirmed': confirmed, 'message': str(error)}
+                'phase': phase, 'failure_confirmed': confirmed, 'message': message}
 
     def safe_log(self, attempt, phase, message):
         try:
@@ -678,7 +728,7 @@ class ArchiveHealthRunner:
                 self.transport.exchange('export', request, self.limits.copy_seconds, consume)
             except TransportExit as error:
                 # Only a complete matching rejection, EOF and the defined remote exit prove no creation was attempted.
-                if error.code == 2 and stage == 'rejected' and not buffer:
+                if error.code == 2 and error.request_sent and stage == 'rejected' and not buffer:
                     raise HealthError('Export was rejected before attempt creation.', not_started=True) from None
                 raise
             if stage != 'done' or buffer or remaining:
@@ -741,8 +791,13 @@ class ArchiveHealthRunner:
 
     def confirm_result(self, request):
         deadline = time.monotonic() + self.limits.result_seconds
+        diagnostics = {}
         def call(action, payload):
-            return self.transport.control(action, payload, min(self.limits.control_seconds, deadline - time.monotonic()))
+            try:
+                return self.transport.control(action, payload, min(self.limits.control_seconds, deadline - time.monotonic()))
+            except TransportExit as error:
+                diagnostics[str(error)] = None
+                raise
         try:
             acknowledgement = call('result', request)
             if self.accepted(acknowledgement, request):
@@ -770,7 +825,8 @@ class ArchiveHealthRunner:
                 return acknowledgement
         except (HealthError, OSError, ValueError):
             pass
-        raise HealthError('Result acceptance remains unconfirmed.', 'result', uncertain=True)
+        message = ' '.join(('Result acceptance remains unconfirmed.', *diagnostics))
+        raise HealthError(message, 'result', uncertain=True)
 
     @staticmethod
     def work(operation, timeout, phase):

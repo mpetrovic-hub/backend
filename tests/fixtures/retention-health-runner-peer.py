@@ -15,6 +15,12 @@ history = root / 'peer-requests.json'
 calls = json.loads(history.read_text()) if history.exists() else []
 calls.append(action)
 history.write_text(json.dumps(calls))
+if action == 'status' and mode == 'denied-starter':
+    sys.stderr.write('bash: line 1: /private/test/kiwi-archive-health-ssh: Permission denied\n')
+    sys.exit(126)
+if action == 'fail' and mode == 'export-disconnect-fail-unavailable':
+    sys.stderr.write('ssh: connect to host test.invalid port 22: Connection refused\n')
+    sys.exit(255)
 if action == 'fail' and mode == 'changed-byte-fail-unavailable':
     sys.exit(255)
 if action == 'result' and mode in ('retry-result', 'uncertain-result'):
@@ -77,6 +83,10 @@ if action == 'export' and response.returncode == 0:
         trailer['attempt_id'] = 'f' * 32
         wire = wire[:end + size] + json.dumps(trailer).encode() + b'\n'
     elif mode == 'nonzero-export':
+        exit_code = 255
+    elif mode == 'export-disconnect-fail-unavailable':
+        wire = wire[:end + 5]
+        sys.stderr.buffer.write(b'unknown diagnostics \x1b[31m /private/path password=synthetic-secret \xff\n')
         exit_code = 255
     elif mode == 'stalled-export':
         child = subprocess.Popen([sys.executable, '-c', 'import time; time.sleep(20)'])
