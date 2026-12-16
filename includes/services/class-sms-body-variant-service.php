@@ -196,8 +196,10 @@ class Kiwi_Sms_Body_Variant_Service
     /** A lost original can hide a second matching code. Only a live or a verified later row supplies its current codes. */
     private function lookup_depends_on_missing_original(Kiwi_Retention_Archive_Reader $reader, array $source, array $paths): bool
     {
-        $deletions = $this->deletions ?? new Kiwi_Retention_Sms_Deletion_Evidence();
-        $token = $deletions->protected_read_token();
+        // Historical statistics can supply MySQL deletion evidence explicitly.
+        // Inbound SMS and live Sale lookup use the SQLite copies and receipts.
+        $deletions = $this->deletions;
+        $token = $deletions === null ? null : $deletions->protected_read_token();
         $basis = $token === null ? null : $reader->basis();
         if ($token !== null && $deletions->protected_read_token() !== $token) {
             throw new RuntimeException('sms_deletion_audit_changed');
@@ -220,8 +222,9 @@ class Kiwi_Sms_Body_Variant_Service
                 if (empty($copy['verified'])) { return true; }
                 if ($copy['path'] === $missing_path) {
                     // Within one generation a restore can reveal an older valid batch for the same ID.
+                    if ($audit_id === null || $deletions === null) { return true; }
                     $replacement = $deletions->deletion_receipt($copy['row'], $copy['path'], $copy['row']);
-                    if ($audit_id === null || ($replacement['audit_id'] ?? 0) <= $audit_id) { return true; }
+                    if (($replacement['audit_id'] ?? 0) <= $audit_id) { return true; }
                 }
             }
         }
@@ -234,14 +237,16 @@ class Kiwi_Sms_Body_Variant_Service
         return false;
     }
 
-    private function missing_archive_originals(Kiwi_Retention_Archive_Reader $reader, Kiwi_Retention_Sms_Deletion_Evidence $deletions,
+    private function missing_archive_originals(Kiwi_Retention_Archive_Reader $reader, ?Kiwi_Retention_Sms_Deletion_Evidence $deletions,
         array $source, array $paths, float $deadline): iterable
     {
-        $available = array_fill_keys($paths, true);
-        foreach ($deletions->acknowledged_id_batches($deadline) as [$path, $batch, $ids, $audit_id]) {
-            if (microtime(true) >= $deadline) { throw new RuntimeException('archive_code_search_timeout'); }
-            if (isset($available[$path])) { $ids = $reader->missing_batch_payloads($source, $path, $batch, $ids); }
-            if ($ids) { yield [$path, $ids, $audit_id]; }
+        if ($deletions !== null) {
+            $available = array_fill_keys($paths, true);
+            foreach ($deletions->acknowledged_id_batches($deadline) as [$path, $batch, $ids, $audit_id]) {
+                if (microtime(true) >= $deadline) { throw new RuntimeException('archive_code_search_timeout'); }
+                if (isset($available[$path])) { $ids = $reader->missing_batch_payloads($source, $path, $batch, $ids); }
+                if ($ids) { yield [$path, $ids, $audit_id]; }
+            }
         }
         foreach ($reader->missing_snapshot_batches($source, $paths, $deadline) as [$path, $ids]) { yield [$path, $ids, null]; }
     }
