@@ -117,6 +117,10 @@ if ($smsWpAction === 'due') {
     $checks=0;
     $check=static function(bool $ok,string $message)use(&$checks):void { if(!$ok){throw new RuntimeException($message);}++$checks; };
     $check($run['status']==='completed' && (int)$run['archived_rows']===2000 && (int)$run['deleted_rows']===2000,'Real WordPress run did not finish exact totals');
+    $state = json_decode($run['gate_results_json'],true,512,JSON_THROW_ON_ERROR);
+    $check($run['gate_status'] === 'not_required' && !array_key_exists('pending_archive',$state)
+        && !array_key_exists('deleted_batches',$state) && !array_key_exists('groups',$state),
+        'Completed Variant 2 report retains no open package, statistics findings or historical deletion list');
     $remaining=$wpdb->get_results('SELECT * FROM '.$source['source_table'].' ORDER BY id',ARRAY_A);
     $check($remaining===array_slice($fixture['originals'],2000),'Protected current originals changed');
     $check($wpdb->get_results('SELECT * FROM '.$wpdb->prefix.'kiwi_sms_body_variant_summary ORDER BY id',ARRAY_A)===$fixture['summary'],'Summary changed');
@@ -143,11 +147,9 @@ if ($smsWpAction === 'due') {
 }
 $state=json_decode($run['gate_results_json'],true,512,JSON_THROW_ON_ERROR);
 echo json_encode(['run'=>array_intersect_key($run,array_flip(['id','run_id','status','worker_phase','worker_runs','worker_last_started_at','worker_last_finished_at',
-    'eligible_rows','archived_rows','deleted_rows','finished_at','error_code','error_message','cutoff_value','target_max_primary_key','archive_db_path'])),
-    'group_schema'=>$state['group_schema']??null,'group_definition_schema'=>$state['group_definition_schema']??null,
-    'initial_baselines_sha256'=>hash('sha256',json_encode(array_map(static fn($group)=>$group['initial_mysql_baseline']??null,$state['groups']??[]),JSON_THROW_ON_ERROR)),
+    'eligible_rows','archived_rows','deleted_rows','finished_at','error_code','error_message','cutoff_value','target_max_primary_key','archive_db_path','gate_status'])),
+    'archive_scan_cursor'=>$state['archive_scan_cursor']??null,
+    'pending_originals'=>count($state['pending_archive']['members']??[]),
     'pending_archive_sha256'=>isset($state['pending_archive'])?hash('sha256',json_encode($state['pending_archive'],JSON_THROW_ON_ERROR)):null,
-    'deleted_batches_sha256'=>isset($state['deleted_batches'])?hash('sha256',json_encode($state['deleted_batches'],JSON_THROW_ON_ERROR)):null,
-    'released_groups'=>count(array_filter($state['groups']??[],static fn($group)=>isset($group['after'])&&$group['after']['status']==='passed')),
-    'measurement_phase'=>$state['measurement']['progress']['phase']??null,'worker_timestamp'=>wp_next_scheduled('kiwi_retention_cleanup_worker',[$key]),
+    'worker_timestamp'=>wp_next_scheduled('kiwi_retention_cleanup_worker',[$key]),
     'engine_version'=>$wpdb->get_var('SELECT VERSION()'),'historical_unchanged'=>$runs->find_run_by_id($fixture['closed_id'])===$fixture['closed_row']]),"\n";

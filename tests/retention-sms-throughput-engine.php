@@ -11,17 +11,15 @@ class Sms_Throughput_Test_Archive extends Kiwi_Retention_Sqlite_Archive_Service 
         return $result;
     }
 }
-$resume = ($argv[1] ?? '') === '--sms-throughput-resume';
-$mode = $resume ? 'resume-child' : ($argv[2] ?? 'normal');
-if ($mode === 'old-to-new' && !getenv('KIWI_RETENTION_TEST_CODE_ROOT')) {
-    throw new RuntimeException('old-to-new requires an explicit initial baseline code snapshot');
+$mode = $argv[2] ?? 'normal';
+if (!in_array($mode, ['normal','budget','deadline','interrupted-loop'], true)) {
+    throw new InvalidArgumentException('Use --sms-throughput normal|budget|deadline|interrupted-loop.');
 }
 $n = 2000;
 $groupCount = 4;
 $key = 'sms_body_variant_assignments';
-$root = $resume ? json_decode(file_get_contents($argv[2]), true, 512, JSON_THROW_ON_ERROR)['root']
-    : sys_get_temp_dir() . '/fixture192-sms-throughput-' . bin2hex(random_bytes(6));
-if (!$resume) { mkdir($root . '/sqlite', 0700, true); }
+$root = sys_get_temp_dir() . '/fixture192-sms-throughput-' . bin2hex(random_bytes(6));
+mkdir($root . '/sqlite', 0700, true);
 define('KIWI_RETENTION_ARCHIVE_ROOT', $root);
 $GLOBALS['retention_test_options']['kiwi_retention_settings'] = [$key => ['enabled'=>true,'dry_run'=>false,'retention_days'=>90]];
 $config = new Sms_Retention_Test_Config();
@@ -51,19 +49,6 @@ $complete = static function (array $run) use ($step): array {
     }
     throw new RuntimeException('fixture192_worker_did_not_finish');
 };
-if ($resume) {
-    $data = json_decode(file_get_contents($argv[2]), true, 512, JSON_THROW_ON_ERROR);
-    $run = $runs->find_run_by_id($data['audit_id']);
-    $before = $run;
-    if ($before === null || $before['finished_at'] !== null) { throw new RuntimeException('A cross-version child requires an open checkpoint'); }
-    $run = $complete($run);
-    if (!$points || (int)$run['deleted_rows'] <= (int)$before['deleted_rows']) { throw new RuntimeException('Cross-version child made no confirmed progress'); }
-    $workerDigest = sms_test_worker_digest(ABSPATH);
-    echo 'BENCH_CHILD ', json_encode(['status'=>$run['status'],'archived'=>$run['archived_rows'],
-        'deleted'=>$run['deleted_rows'],'worker_calls'=>count($points),'pid'=>getmypid(),
-        'code_root'=>ABSPATH,'worker_sha256'=>$workerDigest]), "\n";
-    return;
-}
 et_create_health_options();
 foreach ([new Kiwi_Sms_Body_Variant_Repository(), $runs, new Kiwi_Retention_Table_Growth_Snapshot_Repository(),
     new Kiwi_Nth_Event_Repository(), new Kiwi_Nth_Flow_Transaction_Repository(), new Kiwi_Sales_Repository(),
@@ -106,40 +91,12 @@ $run=$wpdb->get_row($wpdb->prepare('SELECT * FROM '.$runs->get_table_name().' WH
 et_check(is_array($run) && (int)$run['eligible_rows']===$n, 'Synthetic benchmark freezes exactly the expected original candidates');
 $insert($n+3,'2026-07-01 02:00:00',false);
 $saveSummaries(false);
-for ($i=0; $i<100 && $run['worker_phase']!=='sms_archive'; $i++) { $run=$step($run); }
-et_check($run['worker_phase']==='sms_archive' && (int)$run['deleted_rows']===0,
+et_check($run['worker_phase']==='sms_archive' && $run['gate_status']==='not_required' && (int)$run['deleted_rows']===0,
     'The public source and worker entry points reach the archive stage before any deletion');
 $summaryBefore=$wpdb->get_results('SELECT * FROM '.$summary.' ORDER BY id',ARRAY_A);
 $points=[];
 $first=null;
-if ($mode === 'version-in-loop') {
-    $archive->after_write = static function () use ($wpdb): void { $wpdb->metadata_version='12.3.4-controlled-metadata'; };
-    $result=$service->run_worker($key);
-    $run=$runs->find_run_by_id((int)$run['id']);
-    et_check($run['finished_at']===null && $run['status']!=='failed' && (int)$run['deleted_rows']===0,
-        'A version change after a committed copy preserves the uncertain checkpoint without deleting');
-    if ($run['worker_phase'] !== 'sms_recheck') { $run=$step($run); }
-    et_check($run['worker_phase']==='sms_recheck' && (int)$run['deleted_rows']===0,
-        'The next entry revalidates the same pending copy before any further data work');
-}
-if ($mode === 'schema-in-loop') {
-    $archive->after_write = static function () use ($other, $source, $summary): void {
-        foreach ([$source['source_table'],$summary] as $table) {
-            $other->exec("ALTER TABLE {$table} MODIFY seed VARCHAR(50) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL DEFAULT ''");
-        }
-    };
-    $result=$service->run_worker($key);
-    $observed=$runs->find_run_by_id((int)$run['id']);$calls=1;
-    if ($observed['status']!=='failed') { $result=$service->run_worker($key);$observed=$runs->find_run_by_id((int)$run['id']);$calls++; }
-    et_check($observed['status']==='failed' && $observed['error_code']==='sms_group_schema_changed',
-        'A real group-definition change after a copy is detected before any subsequent delete');
-    et_check((int)$observed['archived_rows']===500 && (int)$observed['deleted_rows']===0
-        && (int)$wpdb->get_var('SELECT COUNT(*) FROM '.$source['source_table'])===$n+3,
-        'A definition change between package steps preserves every original and the confirmed copy checkpoint');
-    echo 'BENCH_GUARD ',json_encode(['mode'=>$mode,'worker_calls_until_guard'=>$calls,'archived'=>$observed['archived_rows'],
-        'deleted'=>$observed['deleted_rows'],'status'=>$observed['status'],'error_code'=>$observed['error_code']]),"\n";
-    return;
-} elseif ($mode === 'interrupted-loop') {
+if ($mode === 'interrupted-loop') {
     $writes=0;$inject=null;
     $inject=static function () use (&$writes,&$inject,$archive,$wpdb): void {
         $writes++;
@@ -168,31 +125,6 @@ if ($mode === 'schema-in-loop') {
     et_check((int)$first['archived_rows']===500 && (int)$first['deleted_rows']===0,
         'A slow committed copy may finish, but no next delete starts after the one-second deadline');
     $config->seconds=60; $archive->delay=0; $run=$first;
-} elseif (in_array($mode,['old-to-new','new-to-old'],true)) {
-    $config->rows=750;
-    $first=$step($run);
-    et_check($first['finished_at'] === null && (int)$first['archived_rows'] === 500
-        && ($mode === 'old-to-new' ? in_array((int)$first['deleted_rows'], [0,250], true) : (int)$first['deleted_rows'] === 250),
-        'The intended initial version leaves its real open copy or partial-delete checkpoint');
-    $handoff=$root.'/resume.json';file_put_contents($handoff,json_encode(['root'=>$root,'audit_id'=>(int)$run['id']]));
-    $otherRoot = getenv('KIWI_SMS_OTHER_CODE_ROOT');
-    if (!is_string($otherRoot) || !is_dir($otherRoot . '/includes')) { throw new RuntimeException('An explicit other code snapshot is required'); }
-    et_check(sms_test_worker_digest(ABSPATH) !== sms_test_worker_digest($otherRoot),
-        'Cross-version snapshots contain different worker implementations');
-    $entry = __DIR__ . '/retention-engagement-tests.php';
-    $env=getenv();$env['KIWI_RETENTION_TEST_DATABASE']=$database;
-    $env['KIWI_RETENTION_TEST_CODE_ROOT']=$otherRoot;
-    $child=proc_open([PHP_BINARY,'-d','memory_limit='.ini_get('memory_limit'),$entry,'--sms-throughput-resume',$handoff],[0=>['pipe','r'],1=>['pipe','w'],2=>['pipe','w']],$pipes,null,$env);
-    fclose($pipes[0]);$stdout=stream_get_contents($pipes[1]);fclose($pipes[1]);$stderr=stream_get_contents($pipes[2]);fclose($pipes[2]);$exit=proc_close($child);
-    if($exit!==0){throw new RuntimeException('cross_version_child_failed:'.$stdout.$stderr);}
-    if (!preg_match('/^BENCH_CHILD (.+)$/m', $stdout, $match)) { throw new RuntimeException('Missing cross-version child evidence'); }
-    $childEvidence=json_decode($match[1],true,512,JSON_THROW_ON_ERROR);
-    et_check($childEvidence['pid'] !== getmypid() && $childEvidence['worker_calls'] > 0
-        && $childEvidence['worker_sha256'] === sms_test_worker_digest($otherRoot),
-        'The other code snapshot actually advances the checkpoint in a fresh process');
-    echo $stdout;
-    $run=$runs->find_run_by_id((int)$run['id']);
-    et_check($run['status']==='completed' && (int)$run['deleted_rows']===$n, 'The same durable run resumes across the fixture192/original code boundary');
 }
 if ($run['finished_at']===null) { $run=$complete($run); }
 et_check($run['status']==='completed' && (int)$run['archived_rows']===$n && (int)$run['deleted_rows']===$n,

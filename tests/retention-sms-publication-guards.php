@@ -159,7 +159,6 @@ $generationLock->release($held);
 $assertReleased();
 
 $health = new Kiwi_Retention_Archive_Health_Service($config, $archive, $generationLock, $events, run_repository: $runs);
-$run = $until($run, 'sms_archive');
 $run = $step($run);
 $attempt = bin2hex(random_bytes(16));
 $opened = $health->with_new_attempt($attempt, 'manual', basename($run['archive_db_path']), filesize($run['archive_db_path']));

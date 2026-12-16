@@ -14,14 +14,6 @@ $GLOBALS['engagement_test_cron'] = $context['cron'] ?? [];
 $GLOBALS['retention_test_schedule_failures'] = !empty($context['fail_schedule']) ? 1 : 0;
 $f = sms_test_components($root, (int) ($context['row_budget'] ?? 50000));
 if (isset($context['seconds'])) { $f['config']->seconds = (int)$context['seconds']; }
-if (!empty($context['kill_after_sales_reads'])) {
-    $wpdb->sms_sales_hook = static function (int $reads) use ($context, $root): void {
-        if ($reads === (int)$context['kill_after_sales_reads']) {
-            file_put_contents($root . '/sales-kill-ready.json', json_encode(['pid'=>getmypid(), 'reads'=>$reads]));
-            usleep(30000000);
-        }
-    };
-}
 $f['lock']->busy_on_acquisition = (int) ($context['busy_on_acquisition'] ?? 0);
 $interference = false;
 if (!empty($context['other_writer_after'])) {

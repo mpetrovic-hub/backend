@@ -30,7 +30,11 @@ php tests/retention-engagement-tests.php --sms-timeout-recovery
 php tests/retention-engagement-tests.php --sms-throughput budget
 php tests/retention-engagement-tests.php --sms-throughput deadline
 php tests/retention-engagement-tests.php --sms-throughput interrupted-loop
+php tests/retention-engagement-tests.php --sms-publication guards
+php tests/retention-engagement-tests.php --sms-publication publisher-held
+php tests/retention-engagement-tests.php --sms-publication worker-held
 php tests/retention-engagement-tests.php --sms-late-sale
+php tests/retention-engagement-tests.php --sms-sales-budget proof
 ```
 
 Compare the saved run with the independently read MySQL originals, counters and SQLite rows and receipts. Check one audit per live run, the current payload and exact receipt for each deletion, and unchanged older reports and Summary. In both missing-proof cases, retain exactly 123 of 173 originals after 50 confirmed deletes, block the run and record a single critical event. Report tests that deliberately interrupt a callback separately from regular timing.
@@ -57,7 +61,9 @@ Preview and disabled fixtures compare full original rows and summary values, req
 
 Two additional boundaries are `disabled-commit-reconnect` (a successful empty COMMIT on a new connection must not acknowledge rolled-back admission) and `receipt-delete` (remove a confirmed receipt under the held generation lock after an earlier deletion has committed; the remaining packet must block without rotating its receipt identity). Their pre-fix cases reproduce the corresponding gaps. Both original-content changes and valid newer archive versions must still follow the ordinary recopy/recheck path.
 
-## Historical benchmark protocols
+## Synthetic volume and historical benchmarks
+
+For a synthetic volume check of Variant 2, run `--sms-scale smoke steady` or `--sms-scale smoke interrupted`. The latter checks a smaller open packet, a shared-file write from another retention source, generation lock contention and daily recovery after a failed continuation registration. The `full` profile retains 659,321 eligible and 26,175 initially protected rows and the same independent verification of every persisted original and SQLite receipt. The profile uses fresh callbacks with persisted state and does not wait for Cron.
 
 The legacy worker's group statistics and deletion-manifest profiles belong to the previous implementation. Reproduce their published evidence with the test driver and backend from the same historical revision. The separate statistics tooling remains available for targeted legacy history analysis. The active Variant 2 worker acceptance follows #232 and does not continue a packet from the previous release. [Previous validation protocol](https://github.com/mpetrovic-hub/backend/blob/9e4f7c4a5dd7af538f30c30ffacdd9764f8a437f/docs/operations/retention-sms-validation.md)
 
