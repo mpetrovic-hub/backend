@@ -1862,6 +1862,10 @@ $admin->exec('CREATE DATABASE ' . $database . ' CHARACTER SET utf8mb4 COLLATE ut
 $wpdb = new Engagement_Test_Wpdb(et_connection($settings, $database));
 $other = et_connection($settings, $database);
 try {
+    if (($argv[1] ?? '') === '--sms-daily-variant2') {
+        require __DIR__ . '/retention-sms-daily-variant2-engine.php';
+        return;
+    }
     if (($argv[1] ?? '') === '--sms-sales-scale') {
         require __DIR__ . '/retention-sms-sales-scale-engine.php';
         return;

@@ -18,6 +18,7 @@ define('KIWI_RETENTION_ARCHIVE_ROOT', $root);
 $copyBoundary = ($argv[1] ?? '') === '--sms-live-delete-schema-change' ? 2
     : ((($argv[1] ?? '') === '--sms-inventory'
         && (str_starts_with($argv[2] ?? '', 'delete') || ($argv[2] ?? '') === 'publication-delete')) ? 1 : null);
+if (($argv[1] ?? '') === '--sms-scheduling') { $copyBoundary = 1; }
 define('KIWI_RETENTION_WORKER_ROW_LIMIT', $copyBoundary ?? (($argv[2] ?? '') === 'targeted-fast' ? 100 : 3));
 $key = Kiwi_Retention_Source_Registry::SOURCE_SMS_BODY_VARIANT_ASSIGNMENTS;
 $source = Kiwi_Retention_Source_Registry::sms_body_variant_assignments();

@@ -107,7 +107,8 @@ et_check(is_array($run) && (int)$run['eligible_rows']===$n, 'Synthetic benchmark
 $insert($n+3,'2026-07-01 02:00:00',false);
 $saveSummaries(false);
 for ($i=0; $i<100 && $run['worker_phase']!=='sms_archive'; $i++) { $run=$step($run); }
-et_check($run['worker_phase']==='sms_archive' && (int)$run['deleted_rows']===0, 'Public worker confirms its own groups before fixture192 archive comparison');
+et_check($run['worker_phase']==='sms_archive' && (int)$run['deleted_rows']===0,
+    'The public source and worker entry points reach the archive stage before any deletion');
 $summaryBefore=$wpdb->get_results('SELECT * FROM '.$summary.' ORDER BY id',ARRAY_A);
 $points=[];
 $first=null;
