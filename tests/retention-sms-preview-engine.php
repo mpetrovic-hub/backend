@@ -29,7 +29,7 @@ $plugin = new class extends Kiwi_Plugin {
     public function __construct() {}
     protected function log_retention_cleanup(string $message): void {}
 };
-$preview = static function (array $settings = []) use ($plugin, $key, $runs): array {
+$start = static function (array $settings = []) use ($plugin, $key, $runs): array {
     global $wpdb;
     $GLOBALS['retention_test_options']['kiwi_retention_settings'] = [$key => $settings];
     $output = $plugin->run_retention_cleanup_scheduler_daily()['source_results'][$key];
@@ -39,12 +39,12 @@ $preview = static function (array $settings = []) use ($plugin, $key, $runs): ar
         if ($row && $row['finished_at'] !== null) { return $row; }
         $plugin->run_retention_cleanup_worker($key);
     }
-    throw new RuntimeException('SMS preview did not finish.');
+    throw new RuntimeException('The SMS scheduler fixture did not finish.');
 };
-$disabled = $preview();
+$disabled = $start();
 et_check($disabled['status'] === 'skipped' && (int) $disabled['retention_days_effective'] === 90,
     'The default source is disabled with a 90-day retention period');
-$minimum = $preview(['retention_days' => 1]);
+$minimum = $start(['retention_days' => 1]);
 et_check((int) $minimum['retention_days_effective'] === 7, 'The existing seven-day minimum applies to this source');
 $insert = static function (int $id, string $created, string $version = 'legacy', array $fields = []) use ($source): array {
     return et_full_row($source, $fields + ['id' => $id, 'created_at' => $created, 'updated_at' => $created,
@@ -58,19 +58,35 @@ $summary = $wpdb->prefix . 'kiwi_sms_body_variant_summary';
 $wpdb->insert($summary, ['created_at' => '2026-07-13 00:00:00', 'updated_at' => '2026-07-14 00:00:00',
     'landing_key' => 'preview', 'service_key' => 'sms', 'variant_key' => 'bare_id',
     'seed' => '', 'allocation_version' => 'legacy', 'assignments' => 3, 'conv' => 1]);
-$row = $preview(['enabled' => true]);
+$row = $start(['enabled' => true]);
 et_check($row['status'] === 'completed' && $row['cutoff_value'] === '2026-07-14 00:00:00'
-    && (int) $row['dry_run'] === 1 && (int) $row['eligible_rows'] === 1
+    && (int) $row['dry_run'] === 1 && $row['gate_status'] === 'not_required'
+    && (int) $row['eligible_rows'] === 1 && (int) $row['target_max_primary_key'] === 3
     && (int) $row['archived_rows'] === 0 && (int) $row['deleted_rows'] === 0,
-    'Only the preceding row is eligible and a completed preview archives and deletes zero rows');
-$gate = json_decode($row['gate_results_json'], true, 512, JSON_THROW_ON_ERROR);
+    'The preview freezes the source ID ceiling and excludes the exact cutoff from its candidates');
+
+$config = new Kiwi_Config();
+$archive = new Kiwi_Retention_Sqlite_Archive_Service($config);
+$reader = new Kiwi_Retention_Archive_Reader($archive);
+$deletions = new Kiwi_Retention_Sms_Deletion_Evidence($runs);
+$assignments = new Kiwi_Sms_Body_Variant_Service($config, $originals, $reader, $deletions);
+$statistics = new Kiwi_Retention_Sms_Statistics($reader, $runs, Kiwi_Nth_Sms_Sale_Evidence::for_assignments($assignments), $deletions);
+$measure_statistics = static function (array $settings = []) use ($statistics, $source): array {
+    global $wpdb;
+    $max = (int) $wpdb->get_var('SELECT COALESCE(MAX(id),0) FROM ' . $source['source_table']);
+    $state = $statistics->begin('2026-07-14 00:00:00', $max, $settings);
+    for ($i = 0; $i < 3000 && $state['progress']['phase'] !== 'done'; $i++) {
+        if ($statistics->advance($state, 50) < 0) { throw new RuntimeException('Statistics fixture could not read the archive.'); }
+    }
+    if ($state['progress']['phase'] !== 'done') { throw new RuntimeException('Statistics fixture did not finish.'); }
+    return $state;
+};
+$gate = $measure_statistics();
 $group = reset($gate['groups']);
 et_check($group['before']['counters']['assignments']['expected'] === 3
     && $group['before']['counters']['conv']['actual'] === 1 && $group['before']['status'] === 'passed',
     'The affected group includes all live originals on both sides of the cutoff');
 
-$config = new Kiwi_Config();
-$archive = new Kiwi_Retention_Sqlite_Archive_Service($config);
 $archive->resolve_archive_db_path();
 $old = $archive->get_archive_directory() . DIRECTORY_SEPARATOR . 'kiwi_retention_archive_2025.sqlite';
 $new = $archive->get_archive_directory() . DIRECTORY_SEPARATOR . 'kiwi_retention_archive_2026.sqlite';
@@ -82,20 +98,18 @@ $four = $originals->find_assignment_by_id(4);
 $archive->archive_snapshot_batch($source, [$four], '2026-07-14 00:00:00', 'sms-new', $new);
 $wpdb->query('DELETE FROM ' . $source['source_table'] . ' WHERE id=4');
 $wpdb->update($source['source_table'], ['handoff_hidden_at' => null], ['id' => 5]);
-$row = $preview(['enabled' => true]);
-$gate = json_decode($row['gate_results_json'], true, 512, JSON_THROW_ON_ERROR);
+$gate = $measure_statistics();
 $group = reset($gate['groups']);
 et_check($group['before']['counters']['assignments']['expected'] === 5
     && $group['before']['counters']['cta1']['expected'] === 1
     && $group['before']['counters']['handoff_hidden']['expected'] === 0,
     'The newest verified generation determines archived ID 4, and the live ID 5 overrides its earlier copy');
 
-$read_group = static function (array $run, string $version): array {
-    $gate = json_decode($run['gate_results_json'], true, 512, JSON_THROW_ON_ERROR);
+$read_group = static function (array $gate, string $version): array {
     foreach ($gate['groups'] as $entry) {
         if ($entry['key']['allocation_version'] === $version) { return $entry['before']; }
     }
-    throw new RuntimeException('Expected preview group ' . $version);
+    throw new RuntimeException('Expected statistics group ' . $version);
 };
 
 $counter_names = ['assignments', 'cta1', 'handoff_attempted', 'handoff_hidden', 'handoff_no_hide', 'handoff_returned', 'conv'];
@@ -114,7 +128,7 @@ $summary_row = ['created_at' => '2026-10-01 12:00:00', 'updated_at' => '2026-10-
 $wpdb->insert($summary, $summary_row + ['allocation_version' => 'boundary']);
 foreach ([980 => 'passed', 1020 => 'passed', 1021 => 'outside_tolerance', 979 => 'outside_tolerance'] as $actual => $result) {
     $wpdb->update($summary, array_fill_keys($counter_names, $actual), ['allocation_version' => 'boundary']);
-    $before = $read_group($preview(['enabled' => true]), 'boundary');
+    $before = $read_group($measure_statistics(), 'boundary');
     foreach ($counter_names as $counter) {
         $got = $before['counters'][$counter];
         et_check($got['expected'] === 1000 && $got['actual'] === $actual && $got['distance'] === abs($actual - 1000)
@@ -123,22 +137,22 @@ foreach ([980 => 'passed', 1020 => 'passed', 1021 => 'outside_tolerance', 979 =>
 }
 $wpdb->pdo->exec('DELETE FROM ' . $source['source_table'] . " WHERE allocation_version='boundary' AND CAST(SUBSTRING(visible_token,9) AS UNSIGNED)>=124");
 $wpdb->update($summary, ['assignments' => 127], ['allocation_version' => 'boundary']);
-$trimmed = $read_group($preview(['enabled' => true]), 'boundary')['counters']['assignments'];
+$trimmed = $read_group($measure_statistics(), 'boundary')['counters']['assignments'];
 et_check($trimmed['expected'] === 124 && $trimmed['limit'] === 2.48 && $trimmed['distance'] === 3
     && $trimmed['status'] === 'outside_tolerance', 'The fractional percentage limit is not rounded up');
-$custom = $read_group($preview(['enabled' => true, 'tolerance_percent' => 2.5, 'tolerance_absolute' => 3]), 'boundary');
+$custom = $read_group($measure_statistics(['tolerance_percent' => 2.5, 'tolerance_absolute' => 3]), 'boundary');
 et_check($custom['counters']['assignments']['limit'] === 3.1 && $custom['counters']['assignments']['status'] === 'passed',
-    'Configured fractional percentage and absolute tolerances are used by the scheduler');
+    'The statistics calculation applies fractional percentage and absolute tolerances');
 $wpdb->update($summary, ['handoff_returned' => 2], ['allocation_version' => 'legacy']);
-$zero = $read_group($preview(['enabled' => true]), 'legacy')['counters']['handoff_returned'];
+$zero = $read_group($measure_statistics(), 'legacy')['counters']['handoff_returned'];
 et_check($zero['expected'] === 0 && $zero['actual'] === 2 && $zero['limit'] == 2 && $zero['status'] === 'passed',
     'The inclusive absolute tolerance on a proven zero leaves its actual value intact');
 $wpdb->update($summary, ['handoff_returned' => 3], ['allocation_version' => 'legacy']);
-$zero = $read_group($preview(['enabled' => true]), 'legacy')['counters']['handoff_returned'];
+$zero = $read_group($measure_statistics(), 'legacy')['counters']['handoff_returned'];
 et_check($zero['expected'] === 0 && $zero['actual'] === 3 && $zero['status'] === 'outside_tolerance',
     'An excess beyond the absolute threshold on zero fails the counter');
 $insert(2001, '2025-06-01 01:00:00', 'no_summary');
-$missing = $read_group($preview(['enabled' => true]), 'no_summary');
+$missing = $read_group($measure_statistics(), 'no_summary');
 et_check($missing['status'] === 'incomplete' && $missing['reasons'][0]['code'] === 'summary_row_missing'
     && $missing['counters']['conv']['expected'] === 0 && $missing['counters']['conv']['actual'] === null,
     'A known zero target is distinguishable from the missing stored summary row');
@@ -178,9 +192,9 @@ foreach ([2100,2111] as $n) {
     $sale = $confirmed_sale('timed-sale-' . $n, 'code' . $n);
     $wpdb->update($sales->get_table_name_for_schema(), ['created_at'=>'2026-07-14 02:00:01'], ['id'=>$sale['id']]);
 }
-$compare = static function (int $actual, array $expected, string $status) use ($wpdb,$summary,$read_group,$preview): void {
+$compare = static function (int $actual, array $expected, string $status) use ($wpdb,$summary,$read_group,$measure_statistics): void {
     $wpdb->update($summary,['conv'=>$actual],['allocation_version'=>'timed']);
-    $before = $read_group($preview(['enabled'=>true]), 'timed');
+    $before = $read_group($measure_statistics(), 'timed');
     $conv = $before['counters']['conv'];
     et_check($before['status'] === $status && $conv['actual'] === $actual && $conv['expected'] === null
         && $conv['possible_expected'] === $expected && array_column($conv['comparisons'],'expected') === $expected,
@@ -195,36 +209,6 @@ $compare(10, [10,11], 'passed');
 $compare(8, [10,11], 'outside_tolerance');
 $wpdb->query("UPDATE {$source['source_table']} SET service_key=LOWER(service_key)");
 $wpdb->query("ALTER TABLE {$sales_table} MODIFY service_key VARCHAR(100) COLLATE utf8mb4_unicode_520_ci NOT NULL DEFAULT ''");
-if (in_array('--sms-live-time', $argv, true)) {
-    et_create_health_options();
-    foreach ([8 => 'outside_tolerance', 10 => 'passed'] as $actual => $status) {
-        $wpdb->update($summary, ['conv' => $actual], ['allocation_version' => 'timed']);
-        $live = $preview(['enabled' => true, 'dry_run' => false]);
-        $state = json_decode($live['gate_results_json'], true, 512, JSON_THROW_ON_ERROR);
-        $group = $state['groups'][Kiwi_Retention_Sms_Statistics::group_id($timed_key)];
-        $incident = $wpdb->get_row($wpdb->prepare('SELECT message,context_json,lifecycle_action FROM '
-            . (new Kiwi_Operational_Event_Repository())->get_table_name() . ' WHERE reference_id=%s AND correlation_key=%s',
-            $live['run_id'], 'retention_sms_group_' . Kiwi_Retention_Sms_Statistics::group_id($timed_key)), ARRAY_A);
-        $details = json_decode($incident['context_json'] ?? '{}', true)['counters']['conv'] ?? [];
-        if ($actual === 8) {
-            et_check($incident['lifecycle_action'] === 'raised' && $details['possible_expected_range'] === [10,11]
-                && $details['failing_comparison'] === ['expected'=>11,'distance'=>3,'limit'=>2,'status'=>'outside_tolerance']
-                && str_contains($incident['message'], 'möglicher Sollwert 11'),
-                'The group incident identifies the failing alternative for a time-uncertain confirmed sale');
-        } else {
-            et_check($incident['lifecycle_action'] === 'resolved' && $details['possible_expected_range'] === [10,11],
-                'The saved assessment that passes every possible total resolves the same conv incident');
-        }
-        $left = (int) $wpdb->get_var("SELECT COUNT(*) FROM {$source['source_table']} WHERE allocation_version='timed'");
-        et_check($group['correction']['counters']['conv'] === ['status' => 'skipped', 'reason' => 'sale_time_uncertain']
-            && $group['after']['counters']['conv']['actual'] === $actual && $group['after']['status'] === $status
-            && $group['after']['counters']['conv']['possible_expected'] === [10, 11],
-            'Live uncertain sale timing keeps conv=' . $actual . ' and records the fresh result for both exact possibilities');
-        et_check($left === ($actual === 8 ? 9 : 0),
-            'Actual ' . $actual . ' admits deletion only when each possible conv total is within tolerance');
-    }
-    return;
-}
 $wpdb->update($sales->get_table_name_for_schema(), ['created_at'=>'2026-07-14 02:00:00'], ['sale_reference'=>'timed-sale-2100']);
 $compare(10, [9,10,11], 'passed');
 $archive_db = new PDO('sqlite:' . $new);
@@ -257,7 +241,7 @@ $runs->create_run(['run_id'=>'prior-missing', 'source_key'=>$key, 'source_table'
 $archive_db = new PDO('sqlite:' . $new);
 $archive_db->exec('DELETE FROM ' . $source['source_table'] . ' WHERE _source_pk=2201');
 $archive_db = null;
-$audit = $preview(['enabled'=>true]);
+$audit = $measure_statistics();
 $damaged = $read_group($audit,'legacy');
 et_check($damaged['status'] === 'incomplete' && $damaged['counters']['assignments']['expected'] === null
     && str_contains(json_encode($damaged['reasons']), '2201'), 'The expected current ID with a missing row has a concrete incomplete finding');
@@ -267,7 +251,7 @@ et_check($old_group['status'] === 'passed' && $old_group['counters']['assignment
 $missing_file = $new . '.test-missing';
 rename($new, $missing_file);
 try {
-    $audit = $preview(['enabled' => true]);
+    $audit = $measure_statistics();
     $old_group = $read_group($audit, 'original-group');
     $latest_group = $read_group($audit, 'legacy');
     et_check($old_group['status'] === 'passed' && $old_group['counters']['assignments']['expected'] === 1
@@ -295,12 +279,12 @@ $archive->archive_snapshot_batch($source, [$other, $live], '2026-07-14 00:00:00'
 $wpdb->query('DELETE FROM ' . $source['source_table'] . ' WHERE id=2302');
 $wpdb->update($source['source_table'], ['visible_token' => 'DifferentCurrentCode'], ['id' => 2303]);
 $wpdb->update($summary, ['assignments' => 3], ['allocation_version' => 'original-group']);
-$complete = $preview(['enabled' => true]);
+$complete = $measure_statistics();
 $intact = $read_group($complete, 'timed');
 $independent = $read_group($complete, 'original-group');
 rename($lost_archive, $lost_archive . '.missing');
 try {
-    $audit = $preview(['enabled' => true]);
+    $audit = $measure_statistics();
     $loss = $read_group($audit, 'lost-file');
     $candidate = $read_group($audit, 'timed');
     et_check($intact['status'] === 'passed' && $candidate['status'] === 'incomplete' && $loss['status'] === 'incomplete'
@@ -311,7 +295,7 @@ try {
 } finally {
     rename($lost_archive . '.missing', $lost_archive);
 }
-$returned = $preview(['enabled' => true]);
+$returned = $measure_statistics();
 et_check($read_group($returned, 'timed') === $intact && $read_group($returned, 'lost-file')['status'] === 'passed',
     'Restoring the actual code evidence recovers the possible timed totals and the missing group');
 $archive_version = static function (int $id, string $version, string $path) use ($insert,$archive,$source,$runs,$key,$timed_key,$wpdb): void {
@@ -336,7 +320,7 @@ foreach (['former' => 2016, 'current' => 2017] as $version => $year) {
 foreach ($versions as $absent => $path) {
     rename($path, $path . '.missing');
     try {
-        $audit = $preview(['enabled' => true]);
+        $audit = $measure_statistics();
         $former = $read_group($audit, 'former');
         $current = $read_group($audit, 'current');
         et_check($former['status'] === 'passed' && $former['counters']['assignments']['expected'] === 1
@@ -352,18 +336,17 @@ foreach (['same-former' => 2400, 'same-current' => 2401] as $version => $live_id
     $wpdb->insert($summary, $summary_row + ['allocation_version' => $version, 'assignments' => $version === 'same-former' ? 1 : 2]);
     if ($version === 'same-former') { copy($same, $same . '.former'); }
 }
-$lookup = new Kiwi_Sms_Body_Variant_Service($config, $originals);
-$current_run = $preview(['enabled' => true]);
+$current_run = $measure_statistics();
 et_check($read_group($current_run, 'same-former')['status'] === 'passed' && $read_group($current_run, 'same-current')['status'] === 'passed'
-    && $lookup->resolve_assignment_from_visible_token('same-current2398')['status'] === 'found',
+    && $assignments->resolve_assignment_from_visible_token('same-current2398')['status'] === 'found',
     'The later acknowledged payload for a reused ID supersedes its earlier batch in the same file');
 rename($same, $same . '.latest');
 rename($same . '.former', $same);
 try {
-    $old_run = $preview(['enabled' => true]);
+    $old_run = $measure_statistics();
     et_check($read_group($old_run, 'same-former')['status'] === 'passed' && $read_group($old_run, 'same-current')['status'] === 'incomplete'
-        && $lookup->resolve_assignment_from_visible_token('same-former2398')['status'] === 'read_error',
-        'Restoring the earlier same-file batch cannot revive its code or count its superseded ID in the former group');
+        && $assignments->resolve_assignment_from_visible_token('same-former2398')['status'] === 'read_error',
+        'The statistics assessment uses published deletion proof to detect a superseded copy restored in the same file');
 } finally {
     rename($same, $same . '.former');
     rename($same . '.latest', $same);

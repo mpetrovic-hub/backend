@@ -66,38 +66,16 @@ try {
         && $lookup->resolve_assignment_from_visible_token('NewHero19')['status'] === 'found',
         'Only the replaced original code resolves while its verified later generation is present');
     rename($next, $next . '.missing');
-    foreach ([$lookup->resolve_assignment_from_visible_token('HeroAbC19'),
-        $lookup->resolve_assignment_from_transaction_id('txn_archive_00000019'),
-        $lookup->resolve_assignment_from_visible_token('NewHero19')] as $result) {
-        et_check($result['status'] === 'read_error' && $result['source'] === 'archive',
-            'An absent required generation sends both obsolete codes and an unprovable miss to the archive fallback');
-    }
-    $independent = et_full_row($source, array_replace($row,
-        ['id' => 42, 'transaction_id' => 'txn_other_00000042', 'visible_token' => 'Other42']));
-    et_check($lookup->resolve_assignment_from_visible_token('Other42')['source'] === 'mysql',
-        'An independent live code remains authoritative while one historical generation is missing');
-    $archive->archive_snapshot_batch($source, [$independent], '2026-01-01 00:00:00', 'sms-other-42', $path);
-    $wpdb->query('DELETE FROM ' . $table . ' WHERE id=42');
-    $separate = $lookup->resolve_assignment_from_visible_token('Other42');
-    et_check($separate['status'] === 'read_error',
-        'With ID 19 unavailable its unknown current code cannot be excluded as a second match for ID 42');
-    $archive->archive_snapshot_batch($source, [array_replace($independent, ['visible_token' => $row['visible_token']])],
-        '2026-01-01 00:00:00', 'sms-observed-overlap', $path);
-    et_check($lookup->resolve_assignment_from_visible_token($row['visible_token'])['status'] === 'read_error',
-        'The same code observed on an unavailable candidate and on a separate original cannot identify the separate original');
-    $archive->archive_snapshot_batch($source, [$independent], '2026-01-01 00:00:00', 'sms-other-42-restored', $path);
-    $wpdb->insert($table, $newer);
-    $independent_match = $lookup->resolve_assignment_from_visible_token('Other42');
-    et_check($independent_match['status'] === 'found' && $independent_match['source'] === 'archive'
-        && (int) $independent_match['assignment']['id'] === 42,
-        'An independent archive code is provable when all ten deleted IDs of the missing file are authoritative in MySQL again');
-    $recovered = dirname($path) . DIRECTORY_SEPARATOR . Kiwi_Retention_Archive_Name::build($generation['year'], $generation['generation'] + 2);
-    $archive->archive_snapshot_batch($source, [$newer], '2026-01-01 00:00:00', 'sms-recovered-19', $recovered);
-    $wpdb->query('DELETE FROM ' . $table . ' WHERE id=19');
-    et_check($lookup->resolve_assignment_from_transaction_id('txn_other_00000042')['status'] === 'found'
-        && $lookup->resolve_assignment_from_visible_token('HeroAbC19')['status'] === 'not_found'
+    et_check($lookup->resolve_assignment_from_visible_token('NewHero19')['status'] === 'not_found',
+        'Without a surviving row or SQLite receipt, the unavailable code is unknown despite the old MySQL deletion list');
+    $remaining = $lookup->resolve_assignment_from_transaction_id('txn_archive_00000019');
+    et_check($remaining['status'] === 'found' && $remaining['source'] === 'archive'
+        && $remaining['assignment']['allocation_version'] === 'old',
+        'The remaining receipted generation can still resolve its original transaction');
+    rename($next . '.missing', $next);
+    et_check($lookup->resolve_assignment_from_visible_token('HeroAbC19')['status'] === 'not_found'
         && $lookup->resolve_assignment_from_visible_token('NewHero19')['assignment']['allocation_version'] === 'newer',
-        'A verified still newer generation restores complete code lookup for both archived IDs');
+        'Restoring the generation restores the most recent receipted version');
     $wpdb->query('DROP TABLE ' . $table);
     $error = $lookup->resolve_assignment_from_visible_token('heroabc19');
     et_check($error['status'] === 'read_error' && $error['source'] === 'mysql',

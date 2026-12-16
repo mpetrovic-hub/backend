@@ -113,20 +113,17 @@ function sms_test_run_metadata(): ?array
         OCTET_LENGTH(gate_results_json) AS state_bytes,
         SHA2(gate_results_json,256) AS state_sha256,
         JSON_UNQUOTE(JSON_EXTRACT(gate_results_json,'$.pending_archive.stage')) AS pending_stage,
-        JSON_LENGTH(gate_results_json,'$.pending_archive.members') AS pending_members,
-        JSON_EXTRACT(gate_results_json,'$.inventory_interrupted') AS inventory_interrupted,
-        SHA2(JSON_EXTRACT(gate_results_json,'$.groups'),256) AS groups_sha256
+        JSON_LENGTH(gate_results_json,'$.pending_archive.members') AS pending_members
         FROM {$wpdb->prefix}kiwi_retention_cleanup_runs WHERE source_key='sms_body_variant_assignments'
         AND dry_run=0 ORDER BY id DESC LIMIT 1");
 }
 
-function sms_test_child(array $context, string $context_path, string $code_root = ''): array
+function sms_test_child(array $context, string $context_path): array
 {
     $context['action'] = $context['action'] ?? 'worker';
     file_put_contents($context_path, json_encode($context, JSON_THROW_ON_ERROR));
     $environment = getenv();
     $environment['KIWI_RETENTION_TEST_DATABASE'] = $context['database'];
-    if ($code_root !== '') { $environment['KIWI_RETENTION_TEST_CODE_ROOT'] = $code_root; }
     $command = [PHP_BINARY, '-d', 'memory_limit=' . ini_get('memory_limit'),
         __DIR__ . '/retention-engagement-tests.php', '--sms-scale-child', $context_path];
     $child = proc_open($command, [0=>['pipe','r'], 1=>['pipe','w'], 2=>['pipe','w']], $pipes, null, $environment);

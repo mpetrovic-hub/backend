@@ -31,6 +31,7 @@ $GLOBALS['retention_test_schedule_failures'] = 1;
 $result = $plugin->run_retention_cleanup_worker($key);
 $progressed = $runs->find_run_by_id((int) $admitted['id']);
 et_check($progressed['finished_at'] === null && $result['success'] === false
+    && (int) $progressed['archived_rows'] === 1 && (int) $progressed['deleted_rows'] === 0
     && $result['scheduling_error_code'] === 'retention_worker_schedule_failed'
     && wp_next_scheduled('kiwi_retention_cleanup_worker', [$key]) === false,
     'A real SMS worker exposes an unconfirmed continuation after storing its progress');
@@ -62,3 +63,21 @@ try {
     $peerRuns->release_source_creation_lock($lock);
     $GLOBALS['wpdb'] = $originalDb;
 }
+
+et_full_row($source, $group + ['id'=>2, 'created_at'=>'2025-01-02 00:00:00', 'updated_at'=>'2025-01-02 00:00:00',
+    'visible_token'=>'schedule192late', 'transaction_id'=>'txn_schedule192_late']);
+$GLOBALS['retention_test_options']['kiwi_retention_settings'][$key]['enabled'] = false;
+$GLOBALS['retention_test_options']['kiwi_retention_settings'][$key]['retention_days'] = 7;
+$GLOBALS['engagement_test_now'] = '2026-10-13 12:00:00';
+$resumed = $plugin->run_retention_cleanup_scheduler_daily()['source_results'][$key];
+$frozen = $runs->find_open_run_for_source($key);
+et_check($resumed['run_id'] === $admitted['run_id'] && $frozen['source_key'] === $key
+    && $frozen['cutoff_value'] === '2026-07-14 00:00:00' && (int) $frozen['retention_days_effective'] === 90
+    && (int) $frozen['target_max_primary_key'] === 1 && (int) $frozen['eligible_rows'] === 1,
+    'A paused source resumes the admitted scope after a new day, changed settings and a later old assignment');
+$finished = $until($admitted, static fn(array $run): bool => $run['finished_at'] !== null);
+et_check($finished['status'] === 'completed' && (int) $finished['deleted_rows'] === 1
+    && $originals->find_assignment_by_id(1) === null && $originals->find_assignment_by_id(2) !== null,
+    'The admitted live run finishes without a preview and leaves the later ID above its frozen ceiling');
+
+echo 'REAL_ENGINE_TESTS_PASSED ', $GLOBALS['et_checks'], "\n";

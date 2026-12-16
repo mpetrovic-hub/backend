@@ -93,13 +93,14 @@ final class Engagement_Test_Wpdb
     public $insert_id = 0;
     public $pdo;
     public $fail_audit_once = false;
-    public $queries = [];
+    public $queries = null;
     public $read_result_bytes = 0;
     public $maximum_limit = 0;
     public $source_page_delay_us = 0;
     public $sms_sale_delay_us = 0;
     public $sms_sale_reads = 0;
     public $sms_history_reads = 0;
+    public $retention_run_audit_reads = 0;
     public $sms_sales_hook;
     public $last_failure_code = 0;
     public $fail_summary_reads = false;
@@ -140,6 +141,10 @@ final class Engagement_Test_Wpdb
     }
     public function get_results(string $sql, $output = ARRAY_A): array
     {
+        if ($this->queries !== null) { $this->queries[] = $sql; }
+        if (stripos($sql, $this->prefix . 'kiwi_retention_cleanup_runs') !== false) {
+            ++$this->retention_run_audit_reads;
+        }
         if (strpos($sql, 'FROM t72_kiwi_nth_flow_transactions WHERE sale_reference') !== false) {
             ++$this->sms_sale_reads;
             if ($this->sms_sales_hook !== null) { ($this->sms_sales_hook)($this->sms_sale_reads); }
@@ -1811,15 +1816,6 @@ if (($argv[1] ?? '') === '--sms-scale-child') {
     require __DIR__ . '/retention-sms-scale-child.php';
     exit;
 }
-if (($argv[1] ?? '') === '--sms-throughput-resume') {
-    $database = getenv('KIWI_RETENTION_TEST_DATABASE');
-    if (preg_match('/^codex_test_72_[a-z0-9_]+$/D', (string) $database) !== 1) {
-        throw new RuntimeException('Invalid private SMS resume fixture');
-    }
-    $wpdb = new Engagement_Test_Wpdb(et_connection($settings, $database));
-    require __DIR__ . '/retention-sms-throughput-engine.php';
-    exit;
-}
 if (($argv[1] ?? '') === '--resume-existing') {
     $database = getenv('KIWI_RETENTION_TEST_DATABASE');
     $root = getenv('KIWI_RETENTION_TEST_ARCHIVE_ROOT');
@@ -1857,8 +1853,8 @@ $admin->exec('CREATE DATABASE ' . $database . ' CHARACTER SET utf8mb4 COLLATE ut
 $wpdb = new Engagement_Test_Wpdb(et_connection($settings, $database));
 $other = et_connection($settings, $database);
 try {
-    if (($argv[1] ?? '') === '--sms-sales-scale') {
-        require __DIR__ . '/retention-sms-sales-scale-engine.php';
+    if (in_array($argv[1] ?? '', ['--sms-daily-variant2','--sms-live'], true)) {
+        require __DIR__ . '/retention-sms-daily-variant2-engine.php';
         return;
     }
     if (($argv[1] ?? '') === '--sms-sales-budget') {
@@ -1889,12 +1885,11 @@ try {
         require __DIR__ . '/retention-sms-archive-batches-engine.php';
         return;
     }
-    if (in_array($argv[1] ?? '', ['--sms-live', '--sms-group-incidents', '--sms-live-binary', '--sms-live-ci', '--sms-live-mixed-binary',
-        '--sms-live-mixed-ci', '--sms-live-schema-change', '--sms-live-delete-schema-change', '--sms-inventory', '--sms-recovery', '--sms-scheduling', '--sms-version-recheck', '--sms-heartbeat', '--sms-parity'], true)) {
+    if (in_array($argv[1] ?? '', ['--sms-recovery', '--sms-scheduling', '--sms-heartbeat', '--sms-parity'], true)) {
         require __DIR__ . '/retention-sms-live-engine.php';
         return;
     }
-    if (in_array('--sms-preview', $argv, true) || in_array('--sms-live-time', $argv, true)) {
+    if (in_array('--sms-preview', $argv, true)) {
         require __DIR__ . '/retention-sms-preview-engine.php';
         return;
     }
@@ -1902,9 +1897,20 @@ try {
         require __DIR__ . '/retention-sms-sale-booking-engine.php';
         return;
     }
+    if (in_array('--sms-late-sale', $argv, true)) {
+        require __DIR__ . '/retention-sms-late-sale-engine.php';
+        return;
+    }
     if (in_array('--sms-assignment-lookup', $argv, true)) {
         require __DIR__ . '/retention-sms-assignment-lookup-engine.php';
         return;
+    }
+    if (($argv[1] ?? '') === '--sms-publication') {
+        require __DIR__ . '/retention-sms-publication-engine.php';
+        return;
+    }
+    if (str_starts_with($argv[1] ?? '', '--sms-')) {
+        throw new RuntimeException('Unknown SMS retention test mode. See docs/operations/retention-sms-validation.md.');
     }
     if (in_array('--health-pending', $argv, true)) { et_health_pending_scenario(); return; }
     if (in_array('--tk-zero-day', $argv, true)) {

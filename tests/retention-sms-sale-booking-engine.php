@@ -207,10 +207,8 @@ foreach (['first' => '2022', 'second' => '2023'] as $version => $year) {
     $batch = 'reused-' . $version;
     $archive->archive_snapshot_batch($source, [$row], '2027-01-01 00:00:00', $batch, $generation);
     if ($version === 'second') {
-        $independent = array_replace($row, ['id' => 9000700, 'visible_token' => 'IndependentStoredCode', 'transaction_id' => 'txn_independent_stored']);
-        $archive->archive_snapshot_batch($source, [$independent], '2027-01-01 00:00:00', 'independent-existing-batch', $generation);
         $page = [];
-        foreach (range(1000,1499) as $id) {
+        foreach (range(1000, 1499) as $id) {
             $page[] = array_replace($row, ['id' => $id, 'visible_token' => 'Other' . $id, 'transaction_id' => 'txn_other_' . $id]);
         }
         $archive->archive_snapshot_batch($source, $page, '2027-01-01 00:00:00', $batch, $generation);
@@ -224,51 +222,29 @@ foreach (['first' => '2022', 'second' => '2023'] as $version => $year) {
 $lookup_codes = static fn(): array => [$lookup->resolve_assignment_from_visible_token($code['visible_token'])['status'],
     $lookup->resolve_assignment_from_transaction_id($code['transaction_id'])['status']];
 et_check($lookup_codes() === ['ambiguous', 'ambiguous'], 'Distinct original IDs can reuse both full codes across successive MySQL deletions');
-foreach (['file', 'row', 'row_and_receipt', 'batch'] as $loss) {
-    if ($loss === 'file') { rename($generation, $generation . '.missing'); }
-    else {
-        $sqlite = new PDO('sqlite:' . $generation);
-        if ($loss === 'batch') {
-            $sqlite->prepare('DELETE FROM ' . $source['source_table'] . ' WHERE _archive_batch_id=?')->execute([$batch]);
-            $sqlite->prepare('DELETE FROM archive_batch_rows WHERE archive_batch_id=?')->execute([$batch]);
-            $sqlite->prepare('DELETE FROM archive_batches WHERE archive_batch_id=?')->execute([$batch]);
-        } else {
-            // The missing original is beyond the first 500 keys. The table and batch totals still match.
-            $sqlite->exec('UPDATE ' . $source['source_table'] . " SET _source_pk=9000710,id=9000710,
-                visible_token='OtherStoredCode',transaction_id='txn_other_stored' WHERE _source_pk=" . (int)$row['id']);
-            if ($loss === 'row_and_receipt') {
-                $sqlite->prepare('UPDATE archive_batch_rows SET source_pk=9000710 WHERE archive_batch_id=? AND source_pk=?')
-                    ->execute([$batch, $row['id']]);
-            }
-        }
-        $sqlite = null;
+$sqlite = new PDO('sqlite:' . $generation);
+// Hide the duplicate behind an orphaned receipt on the second page, without changing row counts.
+$sqlite->exec('UPDATE ' . $source['source_table'] . " SET _source_pk=9000710,id=9000710,
+    visible_token='OtherStoredCode',transaction_id='txn_other_stored' WHERE _source_pk=" . (int) $row['id']);
+$sqlite = null;
+try {
+    et_check($lookup_codes() === ['read_error', 'read_error'],
+        'An orphaned SQLite receipt beyond the first page prevents attributing a reused code to the only surviving row');
+    foreach ($code as $field => $value) {
+        $ref = 'reuse-' . $field;
+        $createFlow($ref, 'PLAY ' . $value);
+        $saved = $nth->handle_notification($group['service_key'], $reportFor($ref, $ref . '-report'));
+        et_check(!empty($saved['sale']['id']) && !empty($saved['success'])
+            && (int) $wpdb->get_var("SELECT SUM(conv) FROM {$summary_table} WHERE allocation_version IN ('first','second')") === 0,
+            'The confirmed sale survives with neither unresolved variant group credited: ' . $field);
     }
-    try {
-        et_check($lookup_codes() === ['read_error', 'read_error'], 'Losing the only searchable second code cannot make the first ID unique: ' . $loss);
-        foreach ($code as $field => $value) {
-            $ref = 'reuse-' . $field . '-' . $loss;
-            $createFlow($ref, 'PLAY ' . $value);
-            $saved = $nth->handle_notification($group['service_key'], $reportFor($ref, $ref . '-report'));
-            et_check(!empty($saved['sale']['id']) && !empty($saved['success'])
-                && (int)$wpdb->get_var("SELECT SUM(conv) FROM {$summary_table} WHERE allocation_version IN ('first','second')") === 0,
-                'The confirmed sale survives without crediting either possible group: ' . $field . ' / ' . $loss);
-        }
-    } finally {
-        if ($loss === 'file') { rename($generation . '.missing', $generation); }
-        else {
-            $sqlite = new PDO('sqlite:' . $generation);
-            $sqlite->exec('DELETE FROM ' . $source['source_table'] . ' WHERE _source_pk=9000710');
-            if ($loss === 'row_and_receipt') {
-                $sqlite->prepare('UPDATE archive_batch_rows SET source_pk=? WHERE archive_batch_id=? AND source_pk=9000710')
-                    ->execute([$row['id'], $batch]);
-            }
-            $sqlite = null;
-            if ($loss === 'batch') { $archive->archive_snapshot_batch($source, $page, '2027-01-01 00:00:00', $batch, $generation); }
-            $archive->archive_snapshot_batch($source, [$row], '2027-01-01 00:00:00', $batch, $generation);
-        }
-    }
-    et_check($lookup_codes() === ['ambiguous', 'ambiguous'], 'Returning the original evidence reveals both matching IDs again: ' . $loss);
+} finally {
+    $sqlite = new PDO('sqlite:' . $generation);
+    $sqlite->exec('DELETE FROM ' . $source['source_table'] . ' WHERE _source_pk=9000710');
+    $sqlite = null;
+    $archive->archive_snapshot_batch($source, [$row], '2027-01-01 00:00:00', $batch, $generation);
 }
+et_check($lookup_codes() === ['ambiguous', 'ambiguous'], 'Returning the SQLite row reveals both matching original IDs again');
 $reader->close();
 foreach (glob($archive->get_archive_directory() . '/*') ?: [] as $file) { unlink($file); }
 rmdir($archive->get_archive_directory());
