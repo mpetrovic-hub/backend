@@ -3,7 +3,7 @@
 require_once ABSPATH . 'includes/repositories/class-sms-body-variant-repository.php';
 require_once ABSPATH . 'includes/services/class-retention-sms-archive-batches.php';
 
-function et_sms_batch_fixture(): array
+function et_sms_batch_fixture(bool $variant2 = false): array
 {
     global $wpdb;
     $fixture = et_fixture(new Engagement_Test_Config());
@@ -15,24 +15,28 @@ function et_sms_batch_fixture(): array
     });
     $wpdb->query('DROP TABLE IF EXISTS t72_kiwi_sms_body_variant_assignments, t72_kiwi_sms_body_variant_summary');
     (new Kiwi_Sms_Body_Variant_Repository())->create_table();
+    if ($variant2) { $wpdb->pdo->exec('DROP TABLE t72_kiwi_sms_body_variant_summary'); }
     $source = Kiwi_Retention_Source_Registry::sms_body_variant_assignments();
-    $groupSchema = Kiwi_Retention_Sms_Statistics::current_group_schema();
     $first = ['landing_key'=>'sms-batch','service_key'=>'sms-test','variant_key'=>'game_word','seed'=>'Hero','allocation_version'=>'legacy'];
     $blocked = array_replace($first, ['allocation_version'=>'blocked']);
-    $groups = [];
-    foreach ([[$first,'passed'],[$blocked,'outside_tolerance']] as [$key,$status]) {
-        $after = ['status'=>$status, 'reasons'=>[], 'counters'=>array_fill_keys(
-            array_keys(Kiwi_Retention_Sms_Statistics::MARKERS), ['status'=>$status])];
-        $groups[Kiwi_Retention_Sms_Statistics::group_id($key)] = ['key'=>$key,'before'=>['status'=>$status],
-            'correction'=>[],'after'=>$after];
-    }
     $scope = ['run_id'=>'r187-', 'cutoff_value'=>'2026-07-14 00:00:00',
-        'target_max_primary_key'=>12, 'archive_db_path'=>$fixture['archive']->resolve_archive_db_path()];
-    $state = ['version'=>1, 'group_schema'=>$groupSchema, 'progress'=>['phase'=>'released'], 'groups'=>$groups, 'archive_scope'=>$scope,
-        'required_archive_paths'=>[], 'archive_basis'=>[]];
+        'target_max_primary_key'=>$variant2 ? 500 : 12, 'archive_db_path'=>$fixture['archive']->resolve_archive_db_path()];
+    $state = ['archive_scan_cursor' => 0];
+    if (!$variant2) {
+        $groups = [];
+        foreach ([[$first,'passed'],[$blocked,'outside_tolerance']] as [$key,$status]) {
+            $after = ['status'=>$status, 'reasons'=>[], 'counters'=>array_fill_keys(
+                array_keys(Kiwi_Retention_Sms_Statistics::MARKERS), ['status'=>$status])];
+            $groups[Kiwi_Retention_Sms_Statistics::group_id($key)] = ['key'=>$key,'before'=>['status'=>$status],
+                'correction'=>[],'after'=>$after];
+        }
+        $state = ['version'=>1, 'group_schema'=>Kiwi_Retention_Sms_Statistics::current_group_schema(),
+            'progress'=>['phase'=>'released'], 'groups'=>$groups, 'archive_scope'=>$scope,
+            'required_archive_paths'=>[], 'archive_basis'=>[]];
+    }
     $run_id = $fixture['repo']->create_run($scope + ['source_key'=>$source['source_key'], 'source_table'=>$source['source_table'],
         'cutoff_column'=>'created_at', 'dry_run'=>0, 'enabled'=>1, 'triggered_by'=>'cron', 'status'=>'running',
-        'worker_phase'=>'sms_archive', 'gate_status'=>'partial', 'gate_results_json'=>$state]);
+        'worker_phase'=>'sms_archive', 'gate_status'=>$variant2 ? 'not_required' : 'partial', 'gate_results_json'=>$state]);
     $fixture['batch_worker'] = new Kiwi_Retention_Sms_Archive_Batches($fixture['config'], $fixture['registry'], $fixture['repo'],
         $fixture['archive'], $fixture['events'], $fixture['lock'], $fixture['gate']);
     $fixture['source'] = $source;
@@ -49,12 +53,12 @@ function et_sms_batch_insert(array $f, int $id, array $group, string $date='2026
         'visible_token'=>'block'.$id,'transaction_id'=>'txn_packet_'.$id,'raw_context'=>'{"body":"Ünicode"}']);
 }
 
-function et_sms_batch_step(array $f, int $limit=2): array
+function et_sms_batch_step(array $f, int $limit=2, ?array $expected = null): array
 {
     $lock = $f['repo']->acquire_source_creation_lock($f['source']['source_key']);
     if (!$lock) { throw new RuntimeException('SMS fixture source lock unavailable'); }
     try {
-        $run = $f['repo']->find_run_by_id($f['run_id']);
+        $run = $expected ?? $f['repo']->find_run_by_id($f['run_id']);
         return $f['batch_worker']->advance($run, $limit, $lock);
     } finally { $f['repo']->release_source_creation_lock($lock); }
 }
@@ -80,6 +84,11 @@ function et_sms_batch_confirm_basis(array $f): void
     $state['archive_basis'] = $basis;
     $state['required_archive_paths'] = array_keys($basis);
     $f['repo']->update_run($f['run_id'], ['gate_results_json'=>$state]);
+}
+
+if (($argv[2] ?? '') === 'variant2') {
+    require __DIR__ . '/retention-sms-variant2-batches-engine.php';
+    return;
 }
 
 $f = et_sms_batch_fixture();
