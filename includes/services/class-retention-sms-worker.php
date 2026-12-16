@@ -53,7 +53,6 @@ class Kiwi_Retention_Sms_Worker extends Kiwi_Retention_Sms_Worker_Support
 
     private function start(string $key, string $trigger, string $lock): array
     {
-        global $wpdb;
         $source = $this->source_registry->get($key);
         $settings = $this->config->get_retention_source_settings($key);
         $started = $this->current_time_mysql();
@@ -65,31 +64,43 @@ class Kiwi_Retention_Sms_Worker extends Kiwi_Retention_Sms_Worker_Support
             'triggered_by' => $this->normalize_triggered_by($trigger), 'cutoff_column' => $source['cutoff_column'],
             'retention_days_effective' => $days, 'cutoff_value' => $cutoff, 'status' => 'skipped',
             'finished_at' => $started, 'worker_phase' => 'cleanup_disabled', 'gate_status' => 'skipped'];
-        if (!empty($settings['enabled'])) {
-            $max = $wpdb->get_var('SELECT COALESCE(MAX(id),0) FROM ' . $source['source_table']);
-            if ($max === null || (string) $wpdb->last_error !== '') { throw new RuntimeException('sms_candidate_ceiling_failed'); }
-            $run['target_max_primary_key'] = (int) $max;
-            $state = $this->statistics->begin($cutoff, (int) $max, $settings);
-            $run['eligible_rows'] = array_sum(array_column($state['groups'], 'eligible_rows'));
-            $run['gate_results_json'] = $state;
-            if (empty($run['dry_run'])) {
-                $run['archive_db_path'] = $this->archive_service->resolve_archive_db_path();
-                $run['gate_results_json']['archive_scope'] = $this->archive_scope($run);
-            }
-            $run['worker_phase'] = 'sms_statistics';
-            $run['status'] = 'pending';
-            $run['gate_status'] = 'pending';
-            $run['finished_at'] = null;
+        if (empty($run['enabled'])) { return $this->record_observation_run($run, $lock); }
+        $run = $this->with_candidate_scope($run);
+        if (!empty($run['dry_run']) || $run['eligible_rows'] === 0) {
+            $run['status'] = 'completed';
+            $run['worker_phase'] = !empty($run['dry_run']) ? 'completed' : 'completed_noop';
+            $run['gate_status'] = 'not_required';
+            $run['finished_at'] = $this->current_time_mysql();
+            return $this->record_observation_run($run, $lock);
         }
-        if (empty($run['enabled'])) { return $this->start_disabled($run, $lock); }
+        $run['gate_results_json'] = $this->statistics->begin($cutoff, $run['target_max_primary_key'], $settings);
+        $run['archive_db_path'] = $this->archive_service->resolve_archive_db_path();
+        $run['gate_results_json']['archive_scope'] = $this->archive_scope($run);
+        $run['worker_phase'] = 'sms_statistics';
+        $run['status'] = 'pending';
+        $run['gate_status'] = 'pending';
+        $run['finished_at'] = null;
         $id = $this->run_repository->create_run_with_source_lock($run, $lock);
         if ($id <= 0) { return $this->retry_start($trigger, 'run_audit_create_failed'); }
         $this->capture_growth($run, 'before_cleanup');
         return $this->scheduled($run);
     }
 
-    /** Publish the terminal disabled audit and both observations in one transaction. */
-    private function start_disabled(array $run, string $lock): array
+    private function with_candidate_scope(array $run): array
+    {
+        global $wpdb;
+        $max = $wpdb->get_var('SELECT COALESCE(MAX(id),0) FROM ' . $run['source_table']);
+        if ($max === null || (string) $wpdb->last_error !== '') { throw new RuntimeException('sms_candidate_ceiling_failed'); }
+        $run['target_max_primary_key'] = (int) $max;
+        $eligible = $wpdb->get_var($wpdb->prepare('SELECT COUNT(*) FROM ' . $run['source_table']
+            . ' WHERE created_at<%s AND id<=%d', $run['cutoff_value'], $run['target_max_primary_key']));
+        if ($eligible === null || (string) $wpdb->last_error !== '') { throw new RuntimeException('sms_growth_count_failed'); }
+        $run['eligible_rows'] = (int) $eligible;
+        return $run;
+    }
+
+    /** Publish an observation-only audit and its growth measurements in one transaction. */
+    private function record_observation_run(array $run, string $lock): array
     {
         global $wpdb;
         $id = 0;
@@ -106,9 +117,7 @@ class Kiwi_Retention_Sms_Worker extends Kiwi_Retention_Sms_Worker_Support
             if ($wpdb->query('START TRANSACTION') === false) { throw new RuntimeException('sms_disabled_transaction_unavailable'); }
             $connection = (int) $wpdb->get_var('SELECT CONNECTION_ID()');
             $guard = new Kiwi_Database_Lock_Guard($lock, $connection);
-            $eligible = $wpdb->get_var($wpdb->prepare('SELECT COUNT(*) FROM ' . $run['source_table'] . ' WHERE created_at<%s', $run['cutoff_value']));
-            if ($eligible === null || (string) $wpdb->last_error !== '') { throw new RuntimeException('sms_growth_count_failed'); }
-            $run['eligible_rows'] = (int) $eligible;
+            if (empty($run['enabled'])) { $run = $this->with_candidate_scope($run); }
             $id = $this->run_repository->create_run_with_source_lock($run, $lock);
             if ($id <= 0) { throw new RuntimeException('run_audit_create_failed'); }
             $this->capture_growth($run, 'before_cleanup', $guard);
@@ -130,11 +139,23 @@ class Kiwi_Retention_Sms_Worker extends Kiwi_Retention_Sms_Worker_Support
                 . $this->snapshots->get_table_name() . ' WHERE source_key=%s AND cleanup_run_id=%s'
                 . " AND snapshot_phase IN ('before_cleanup','after_cleanup')", $run['source_key'], $run['run_id'])) : 0;
             $confirmed = $stored && $stored['run_id'] === $run['run_id'] && $stored['source_key'] === $run['source_key']
-                && $stored['status'] === 'skipped' && $stored['worker_phase'] === 'cleanup_disabled'
-                && $stored['finished_at'] === $run['finished_at'] && (int) $stored['enabled'] === 0 && (int) $phases === 2;
+                && $stored['status'] === $run['status'] && $stored['worker_phase'] === $run['worker_phase']
+                && $stored['gate_status'] === $run['gate_status'] && $stored['finished_at'] === $run['finished_at']
+                && (int) $stored['enabled'] === (int) $run['enabled'] && (int) $stored['dry_run'] === (int) $run['dry_run']
+                && (int) $stored['eligible_rows'] === $run['eligible_rows']
+                && $stored['cutoff_value'] === $run['cutoff_value'] && (int) $stored['target_max_primary_key'] === $run['target_max_primary_key']
+                && (int) $phases === 2;
         } catch (Throwable $read_error) { $confirmed = false; }
-        if (!$confirmed) { return $this->retry_start($run['triggered_by'], 'sms_disabled_start_unconfirmed'); }
-        return ['success' => true, 'run_id' => $run['run_id'], 'status' => 'skipped', 'error_code' => 'cleanup_disabled'];
+        if (!$confirmed) {
+            return $this->retry_start($run['triggered_by'], empty($run['enabled'])
+                ? 'sms_disabled_start_unconfirmed' : 'sms_observation_start_unconfirmed');
+        }
+        if ($stored['worker_phase'] === 'completed_noop') {
+            $this->record_timeout_recovery($id, $stored, $stored['source_key']);
+        }
+        return ['success' => true, 'run_id' => $stored['run_id'], 'status' => $stored['status'],
+            'worker_phase' => $stored['worker_phase'],
+            'error_code' => $stored['worker_phase'] === 'cleanup_disabled' ? 'cleanup_disabled' : ''];
     }
 
     /** The source lock serializes these lookups and makes a repeated callback idempotent. */

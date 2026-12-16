@@ -93,7 +93,7 @@ final class Engagement_Test_Wpdb
     public $insert_id = 0;
     public $pdo;
     public $fail_audit_once = false;
-    public $queries = [];
+    public $queries = null;
     public $read_result_bytes = 0;
     public $maximum_limit = 0;
     public $source_page_delay_us = 0;
@@ -140,6 +140,7 @@ final class Engagement_Test_Wpdb
     }
     public function get_results(string $sql, $output = ARRAY_A): array
     {
+        if ($this->queries !== null) { $this->queries[] = $sql; }
         if (strpos($sql, 'FROM t72_kiwi_nth_flow_transactions WHERE sale_reference') !== false) {
             ++$this->sms_sale_reads;
             if ($this->sms_sales_hook !== null) { ($this->sms_sales_hook)($this->sms_sale_reads); }
