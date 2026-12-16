@@ -39,10 +39,11 @@ $archive = new Sms_Parity_Test_Archive($config);
 $events = new Kiwi_Operational_Event_Service();
 $service = new Kiwi_Retention_Cleanup_Service($config, new Kiwi_Retention_Source_Registry(), $runs, $snapshots, $archive, null, $events);
 $plugin = new Sms_Retention_Test_Plugin($service);
-$start = static function () use ($plugin, $key, $runs, $wpdb): array {
-    $result = $plugin->run_retention_cleanup_scheduler_daily()['source_results'][$key];
-    if (empty($result['run_id'])) { throw new RuntimeException('Parity start not confirmed: ' . json_encode($result)); }
-    return $wpdb->get_row($wpdb->prepare('SELECT * FROM ' . $runs->get_table_name() . ' WHERE run_id=%s', $result['run_id']), ARRAY_A);
+$last_start = [];
+$start = static function () use ($plugin, $key, $runs, $wpdb, &$last_start): array {
+    $last_start = $plugin->run_retention_cleanup_scheduler_daily()['source_results'][$key];
+    if (empty($last_start['run_id'])) { throw new RuntimeException('Parity start not confirmed: ' . json_encode($last_start)); }
+    return $wpdb->get_row($wpdb->prepare('SELECT * FROM ' . $runs->get_table_name() . ' WHERE run_id=%s', $last_start['run_id']), ARRAY_A);
 };
 $step = static function (array $run) use ($plugin, $key, $runs): array {
     $GLOBALS['sms_live_last_step'] = $plugin->run_retention_cleanup_worker($key);
@@ -73,9 +74,20 @@ $timeoutActions = static fn(): array => array_column($wpdb->get_results($wpdb->p
 $events->record_failure(['area'=>'retention','severity'=>'error','event_type'=>'retention_cleanup_timeout',
     'correlation_key'=>'retention_' . $key,'idempotency_key'=>'parity_old_timeout','reference_type'=>'retention_cleanup_run',
     'reference_id'=>'parity_old_run','message'=>'Controlled old timeout']);
-if (in_array($case, ['disabled','preview','disabled-before-failure','disabled-after-failure','disabled-commit-ack','disabled-begin-ack','disabled-reconnect','disabled-commit-reconnect','disabled-nested'], true)) {
-    $GLOBALS['retention_test_options']['kiwi_retention_settings'][$key]['enabled'] = $case === 'preview';
+if (in_array($case, ['disabled','preview','no-op','disabled-before-failure','disabled-after-failure','disabled-commit-ack','disabled-begin-ack','disabled-reconnect','disabled-commit-reconnect','disabled-nested'], true)) {
+    $enabled = in_array($case, ['preview','no-op'], true);
+    $GLOBALS['retention_test_options']['kiwi_retention_settings'][$key]['enabled'] = $enabled;
     $GLOBALS['retention_test_options']['kiwi_retention_settings'][$key]['dry_run'] = $case === 'preview';
+    if ($case === 'no-op') { $GLOBALS['engagement_test_now'] = '2026-04-01 12:00:00'; }
+    $archive_path = $archive->resolve_archive_db_path();
+    $archive->archive_snapshot_batch($source, [$originalBefore[0]], '2026-02-01 00:00:00', 'parity-old', $archive_path);
+    $archive_digest = hash_file('sha256', $archive_path);
+    $events->record_failure(['area'=>'retention','severity'=>'error','event_type'=>'retention_cleanup_group_blocked',
+        'correlation_key'=>'retention_sms_group_' . str_repeat('a', 64),'idempotency_key'=>'parity_old_group',
+        'reference_type'=>'retention_cleanup_run','reference_id'=>'parity_old_run','message'=>'Controlled old group finding']);
+    $group_events = static fn(): array => $wpdb->get_results(
+        "SELECT * FROM {$eventTable} WHERE event_type='retention_cleanup_group_blocked' ORDER BY id", ARRAY_A);
+    $group_before = $group_events();
     if (in_array($case, ['disabled-commit-ack','disabled-begin-ack','disabled-reconnect','disabled-commit-reconnect'], true)) {
         $wpdb = new class($wpdb, $case, $database) {
             private $inner;
@@ -131,17 +143,42 @@ if (in_array($case, ['disabled','preview','disabled-before-failure','disabled-af
             'A failed disabled observation leaves neither an open audit nor orphan snapshot rows: ' . $case);
         $wpdb->pdo->exec('DROP TRIGGER parity_snapshot_failure');
     }
+    if ($enabled) { $wpdb->queries = []; }
     $run = $start();
+    $observation_queries = $enabled ? $wpdb->queries : [];
+    if ($enabled) { $wpdb->queries = null; }
     if ($case === 'disabled-commit-ack') { et_check($wpdb->lost, 'The fixture lost a real COMMIT acknowledgement and confirmed the terminal admission by readback'); }
-    if ($case === 'preview') { $run = $until($run, static fn(array $r): bool => $r['finished_at'] !== null); }
-    et_check($run['status'] === ($case === 'preview' ? 'completed' : 'skipped') && $run['finished_at'] !== null
-        && $snapshotPhases($run) === ['before_cleanup','after_cleanup'], 'Preview and disabled starts persist both shared observations: ' . $case);
+    $candidate_count = $case === 'no-op' ? 0 : 2;
+    if ($enabled) {
+        $phase = $case === 'preview' ? 'completed' : 'completed_noop';
+        et_check($run['status'] === 'completed' && $run['worker_phase'] === $phase
+            && (int) $run['dry_run'] === (int) ($case === 'preview') && $run['gate_status'] === 'not_required'
+            && $run['archive_integrity_check'] === '' && empty($run['archive_db_path'])
+            && (int) $run['eligible_rows'] === $candidate_count
+            && (int) $run['archived_rows'] === 0 && (int) $run['deleted_rows'] === 0,
+            'The scheduler records an unchecked SMS gate and zero data work: ' . $case);
+        $historical_reads = preg_grep('/kiwi_sms_body_variant_summary|deleted_batches|SHA2\s*\([^)]*gate_results_json|\bAS manifest\b/i', $observation_queries);
+        et_check($historical_reads === [], 'Observation reads skip SMS statistics and historical deletion evidence: ' . $case);
+    } else {
+        et_check($run['worker_phase'] === 'cleanup_disabled' && $last_start['error_code'] === 'cleanup_disabled',
+            'The paused source reports cleanup_disabled');
+    }
+    et_check($run['status'] === ($enabled ? 'completed' : 'skipped') && $run['finished_at'] !== null
+        && (int) $run['target_max_primary_key'] === 3 && (int) $run['retention_days_effective'] === 90
+        && $snapshotPhases($run) === ['before_cleanup','after_cleanup'], 'The terminal audit keeps its scope and both observations: ' . $case);
+    et_check(wp_next_scheduled('kiwi_retention_cleanup_worker', [$key]) === false,
+        'The observation does not schedule an SMS data worker: ' . $case);
+    et_check(count($group_before) === 1 && $group_events() === $group_before,
+        'The earlier SMS group finding retains its lifecycle: ' . $case);
     et_check($wpdb->get_results('SELECT * FROM ' . $source['source_table'] . ' ORDER BY id', ARRAY_A) === $originalBefore
         && $wpdb->get_results('SELECT * FROM ' . $summary, ARRAY_A) === $summaryBefore
-        && $timeoutActions() === ['raised'] && !(glob($root . '/sqlite/*.sqlite') ?: []),
-        'Observation-only modes change no originals, counters, archives or timeout lifecycle');
+        && $archive_digest !== false && hash_file('sha256', $archive_path) === $archive_digest,
+        'The observation preserves originals, summary counters and the existing archive');
+    et_check($timeoutActions() === ($case === 'no-op' ? ['raised','resolved'] : ['raised']),
+        'Only the confirmed real no-op resolves the earlier SMS timeout: ' . $case);
     $measurements = $wpdb->get_results($wpdb->prepare('SELECT eligible_rows_at_cutoff FROM ' . $snapshotTable . ' WHERE cleanup_run_id=%s ORDER BY id', $run['run_id']), ARRAY_A);
-    et_check(array_map('intval',array_column($measurements,'eligible_rows_at_cutoff')) === [2,2], 'Both observations retain the actual age-candidate count');
+    et_check(array_map('intval',array_column($measurements,'eligible_rows_at_cutoff')) === [$candidate_count,$candidate_count],
+        'Both observations retain the actual age-candidate count');
 } elseif (str_starts_with($case, 'receipt')) {
     $archive->corrupt_receipt = $case !== 'receipt-delete';
     $archive->corrupt_delete_receipt = $case === 'receipt-delete';
@@ -179,7 +216,6 @@ if (in_array($case, ['disabled','preview','disabled-before-failure','disabled-af
         && $receiptHistory[0]['severity'] === 'critical' && $receiptHistory[0]['reference_id'] === $run['run_id'],
         'Repeated normal workers and daily starts retain the exact block/checkpoint and one critical incident without more work');
 } else {
-    if ($case === 'no-op') { $wpdb->query("UPDATE {$source['source_table']} SET created_at='2099-01-01'"); }
     if (str_starts_with($case, 'after-snapshot')) {
         $wpdb->pdo->exec("CREATE TRIGGER parity_after_failure BEFORE INSERT ON {$snapshotTable} FOR EACH ROW BEGIN
             IF NEW.source_key='sms_body_variant_assignments' AND NEW.snapshot_phase='after_cleanup' THEN SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='controlled parity after refusal'; END IF; END");
@@ -192,7 +228,7 @@ if (in_array($case, ['disabled','preview','disabled-before-failure','disabled-af
         $wpdb->pdo->exec('DROP TRIGGER parity_completion_failure');
     } else { $run = $start(); }
     $run = $until($run, static fn(array $r): bool => $r['finished_at'] !== null);
-    $expected = $case === 'no-op' ? 0 : 2;
+    $expected = 2;
     et_check($run['status'] === 'completed' && (int)$run['archived_rows'] === $expected && (int)$run['deleted_rows'] === $expected
         && $run['archive_integrity_check'] === ($expected ? 'receipt_verified_external_health_deferred' : '')
         && $run['error_code'] === (str_starts_with($case, 'after-snapshot') ? 'snapshot_after_failed' : '')

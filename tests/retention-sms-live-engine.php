@@ -86,8 +86,8 @@ if (in_array($argv[1] ?? '', ['--sms-live-binary', '--sms-live-ci', '--sms-live-
     return;
 }
 $sample = $start();
-et_check(!empty($sample['archive_db_path']) && (int)$sample['dry_run'] === 0 && $sample['cutoff_value'] === '2026-07-14 00:00:00',
-    'A live run freezes its archive target and the WordPress-calendar cutoff before any package');
+et_check(empty($sample['archive_db_path']) && (int)$sample['dry_run'] === 0 && $sample['cutoff_value'] === '2026-07-14 00:00:00',
+    'An empty live run retains the WordPress-calendar cutoff without choosing an archive target');
 $size = $wpdb->get_row($wpdb->prepare('SELECT * FROM ' . $snapshots->get_table_name() . ' WHERE cleanup_run_id=%s AND snapshot_phase=%s',
     $sample['run_id'], 'before_cleanup'), ARRAY_A);
 et_check(is_array($size) && $size['source_key'] === $key && (int)$size['row_count_total'] === 0 && $size['min_cutoff_value'] === null,
@@ -108,6 +108,8 @@ $full(13,'legacy','2026-10-01 03:00:00');
 $wpdb->insert($summary, ['created_at'=>'2025-12-10','updated_at'=>'2026-10-01','landing_key'=>'fixture187',
     'service_key'=>'sms187','variant_key'=>'bare_id','seed'=>'','allocation_version'=>'legacy','assignments'=>2]);
 $run = $start();
+et_check(!empty($run['archive_db_path']) && $run['cutoff_value'] === '2026-07-14 00:00:00',
+    'A nonempty live run freezes its archive target and cutoff before any package');
 $run = $until($run, static fn(array $row): bool => $row['worker_phase'] === 'sms_correction');
 $gate = json_decode($run['gate_results_json'], true, 512, JSON_THROW_ON_ERROR);
 $byVersion = static function (array $gate): array {

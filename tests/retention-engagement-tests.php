@@ -93,7 +93,7 @@ final class Engagement_Test_Wpdb
     public $insert_id = 0;
     public $pdo;
     public $fail_audit_once = false;
-    public $queries = [];
+    public $queries = null;
     public $read_result_bytes = 0;
     public $maximum_limit = 0;
     public $source_page_delay_us = 0;
@@ -141,6 +141,7 @@ final class Engagement_Test_Wpdb
     }
     public function get_results(string $sql, $output = ARRAY_A): array
     {
+        if ($this->queries !== null) { $this->queries[] = $sql; }
         if (stripos($sql, $this->prefix . 'kiwi_retention_cleanup_runs') !== false) {
             ++$this->retention_run_audit_reads;
         }
