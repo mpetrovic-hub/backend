@@ -72,7 +72,7 @@ $raise = static function (string $id) use ($events, $key): void {
         'reference_id'=>$id, 'message'=>'Controlled stale SMS run']), 'The fixture persists a new timeout lifecycle');
 };
 $old_id = $runs->create_run(['run_id'=>'old_stale_sms', 'source_key'=>$key, 'source_table'=>$source['source_table'],
-    'status'=>'running', 'enabled'=>1, 'dry_run'=>0, 'worker_phase'=>'sms_correcting',
+    'status'=>'skipped', 'enabled'=>1, 'dry_run'=>0, 'worker_phase'=>'lock_skipped',
     'started_at'=>'2026-10-12 09:00:00', 'updated_at'=>'2026-10-12 09:00:00']);
 $disabled = $start();
 $old = $runs->find_run_by_id($old_id);
@@ -95,8 +95,11 @@ $wpdb->insert($summary, $group + ['assignments'=>2, 'created_at'=>'2026-01-01', 
 $GLOBALS['retention_test_options']['kiwi_retention_settings'][$key]['dry_run'] = false;
 $failed = $start();
 $wpdb->update($runs->get_table_name(), ['gate_results_json'=>'not-json'], ['id'=>$failed['id']]);
-$failed = $step($failed);
-et_check($failed['status'] === 'failed' && $actions() === ['raised'], 'A failed real worker does not resolve the timeout');
+$waiting = $step($failed);
+et_check($waiting['finished_at'] === null && (int) $waiting['deleted_rows'] === 0
+    && ($last['error_code'] ?? '') === 'sms_archive_batch_failed' && $actions() === ['raised'],
+    'A real worker with unreadable progress waits on the same audit without resolving the timeout');
+$runs->update_run((int) $failed['id'], ['gate_results_json'=>$failed['gate_results_json']]);
 
 $pending = $start();
 et_check($pending['status'] === 'pending' && $actions() === ['raised'], 'Admission and queued continuation are not recovery');

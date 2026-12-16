@@ -1,81 +1,124 @@
 <?php
 
-// Same public-worker race as the independent Spec repro; the publisher now uses the approved shared-lock path.
+require_once __DIR__ . '/retention-sms-test-support.php';
 require_once ABSPATH . 'tools/database/class-retention-sms-archive-publication-service.php';
+
+sms_test_create_tables();
+$root = sys_get_temp_dir() . '/kiwi-sms-publication-' . bin2hex(random_bytes(8));
+register_shutdown_function(static function () use ($root): void {
+    foreach (glob($root . '/sqlite/*') ?: [] as $file) {
+        if (is_file($file)) { unlink($file); }
+    }
+    if (is_dir($root . '/sqlite')) { rmdir($root . '/sqlite'); }
+    if (is_dir($root)) { rmdir($root); }
+});
+$fixture = sms_test_components($root, 1);
+$config = $fixture['config'];
+$key = $fixture['key'];
+$runs = $fixture['runs'];
+$events = new Kiwi_Operational_Event_Service();
+$generationLock = new class extends Kiwi_Retention_Archive_Lock {
+    public $before_acquire = null;
+    public function acquire_for_archive(string $path): array
+    {
+        if ($this->before_acquire !== null) { ($this->before_acquire)($path); }
+        return parent::acquire_for_archive($path);
+    }
+};
+$archive = new class($config) extends Kiwi_Retention_Sqlite_Archive_Service {
+    public $after_copy = null;
+    public function archive_snapshot_batch(array $source, array $rows, string $cutoff, string $batch, string $path): array
+    {
+        $result = parent::archive_snapshot_batch($source, $rows, $cutoff, $batch, $path);
+        if ($this->after_copy !== null) { ($this->after_copy)(); }
+        return $result;
+    }
+};
+$gateService = new Kiwi_Retention_Corruption_Safety_Gate_Coordinator($generationLock, $events, $runs);
+$service = new Kiwi_Retention_Cleanup_Service($config, null, $runs, null, $archive, null, $events, $generationLock, $gateService);
+$plugin = new Sms_Retention_Test_Plugin($service);
+$source = Kiwi_Retention_Source_Registry::sms_body_variant_assignments();
+$table = $source['source_table'];
+$group = ['landing_key'=>'publication-test','service_key'=>'sms-test','variant_key'=>'bare_id','seed'=>'',
+    'allocation_version'=>'legacy','created_at'=>'2026-01-01 00:00:00','updated_at'=>'2026-01-01 00:00:00'];
+$history = et_full_row($source, $group + ['id'=>1,'visible_token'=>'PublicationOld','transaction_id'=>'publication_old']);
+et_full_row($source, $group + ['id'=>10,'visible_token'=>'PublicationCurrent','transaction_id'=>'publication_current']);
+$oldPath = $archive->resolve_archive_db_path();
+$newPath = dirname($oldPath) . '/' . Kiwi_Retention_Archive_Name::build('2026',2);
+$archive->archive_snapshot_batch($source, [$history], '2026-07-14 00:00:00', 'prior-package', $oldPath);
+$wpdb->query('DELETE FROM ' . $table . ' WHERE id=1');
 $prepared = $oldPath . '.restore-ready';
-copy($oldPath, $prepared);
+copy($oldPath,$prepared);
 $sqlite = new PDO('sqlite:' . $prepared);
-$sqlite->exec("UPDATE {$source['source_table']} SET allocation_version='reassigned'");
 $sqlite->prepare('UPDATE archive_batches SET archive_db_path=?')->execute([$newPath]);
 $sqlite = null;
-et_check(!in_array($prepared, array_column($archive->list_archive_files(), 'path'), true),
+et_check(!in_array($prepared, array_column($archive->list_archive_files(),'path'), true),
     'Prepared restoration is outside canonical archive discovery');
-if ($case === 'publication-guards') {
+$admitted = $plugin->run_retention_cleanup_scheduler_daily()['source_results'][$key];
+$run = $runs->find_open_run_for_source($key);
+et_check($run['run_id'] === $admitted['run_id'] && $run['archive_db_path'] === $oldPath
+    && $run['gate_status'] === 'not_required', 'The regular SMS start freezes the active generation before any publication');
+$step = static function (array $run) use ($plugin,$key,$runs): array {
+    $GLOBALS['engagement_test_cron'] = [];
+    $plugin->run_retention_cleanup_worker($key);
+    return $runs->find_run_by_id((int) $run['id']);
+};
+$case = $argv[2] ?? 'guards';
+if ($case === 'guards') {
     require __DIR__ . '/retention-sms-publication-guards.php';
     return;
 }
-$spawnPublisher = static function (bool $pause = false) use ($database, $root, $prepared, $newPath): array {
+
+$spawn = static function (bool $pause = false) use ($database,$root,$prepared,$newPath): array {
     $environment = getenv();
     $environment['KIWI_RETENTION_TEST_DATABASE'] = $database;
-    $process = proc_open([PHP_BINARY, '-c', php_ini_loaded_file(), __DIR__ . '/retention-engagement-tests.php', '--sms-publication-peer'],
-        [0=>['pipe','r'], 1=>['pipe','w'], 2=>['pipe','w']], $pipes, null, $environment);
+    $process = proc_open([PHP_BINARY, __DIR__ . '/retention-engagement-tests.php', '--sms-publication-peer'],
+        [0=>['pipe','r'],1=>['pipe','w'],2=>['pipe','w']], $pipes, null, $environment);
     if (!is_resource($process)) { throw new RuntimeException('Publication peer spawn failed'); }
-    fwrite($pipes[0], json_encode(['root'=>$root, 'prepared'=>$prepared, 'destination'=>$newPath, 'pause'=>$pause]) . "\n");
-    return [$process, $pipes];
+    fwrite($pipes[0],json_encode(['root'=>$root,'prepared'=>$prepared,'destination'=>$newPath,'pause'=>$pause],
+        JSON_THROW_ON_ERROR) . "\n");
+    return [$process,$pipes];
 };
-$joinPublisher = static function (array $peer) use ($wpdb): array {
-    [$process, $pipes] = $peer;
+$join = static function (array $peer) use ($wpdb): array {
+    [$process,$pipes] = $peer;
     fclose($pipes[0]);
     $output = stream_get_contents($pipes[1]);
     $error = stream_get_contents($pipes[2]);
-    fclose($pipes[1]); fclose($pipes[2]);
-    $exit = proc_close($process);
-    if ($exit !== 0 || $error !== '') { throw new RuntimeException('Publication peer failed: ' . $output . $error); }
-    $result = json_decode(trim($output), true, 512, JSON_THROW_ON_ERROR);
+    fclose($pipes[1]);
+    fclose($pipes[2]);
+    if (proc_close($process) !== 0 || $error !== '') { throw new RuntimeException('Publication peer failed'); }
+    $result = json_decode(trim($output),true,512,JSON_THROW_ON_ERROR);
     et_check($result['pid'] !== getmypid() && $result['connection'] !== (int)$wpdb->pdo->query('SELECT CONNECTION_ID()')->fetchColumn(),
-        'Publisher runs in a separate PHP process and MariaDB connection');
+        'Publication uses a separate PHP process and MariaDB connection');
     return $result;
 };
-if ($case === 'publication-held') {
-    $peer = $spawnPublisher(true);
-    et_check(trim(fgets($peer[1][1])) === 'source_locked', 'Publisher acquired the existing SMS source lock before file locks');
-    $before = $run;
-    $result = $worker->run_worker($key);
-    et_check(($result['error_code'] ?? '') === 'worker_lock_active'
-        && (int)$wpdb->get_var('SELECT assignments FROM ' . $summary) === 0 && !file_exists($newPath),
-        'An active publisher excludes worker correction before it publishes');
-    fwrite($peer[1][0], "continue\n");
-    $publication = $joinPublisher($peer);
-    et_check($publication['success'] && $publication['published'] && file_exists($oldPath) && file_exists($newPath),
-        'Publisher completes under its lease and preserves the previous generation');
+if ($case === 'publisher-held') {
+    $peer = $spawn(true);
+    et_check(trim(fgets($peer[1][1])) === 'source_locked', 'Publisher holds the shared SMS source lock');
+    try {
+        $result = $plugin->run_retention_cleanup_worker($key);
+        et_check(($result['error_code'] ?? '') === 'worker_lock_active'
+            && $runs->find_run_by_id((int)$run['id']) === $run && !file_exists($newPath),
+            'An active publisher prevents a regular SMS worker from advancing its audit');
+    } finally { fwrite($peer[1][0],"continue\n"); }
+    $publication = $join($peer);
+} elseif ($case === 'worker-held') {
+    $attempt = null;
+    $archive->after_copy = static function () use (&$attempt,$spawn,$join): void { $attempt = $join($spawn()); };
     $run = $step($run);
-    et_check($run['worker_phase'] === 'sms_recheck', 'Worker remeasures the newly published history after publisher releases the source lock');
-    $run = $until($run, 'completed');
-    et_check((int)$wpdb->get_var('SELECT assignments FROM ' . $summary) === 1 && (int)$run['deleted_rows'] === 1,
-        'After publication, correction and receipt-backed deletion use the fresh one-original result');
-    return;
+    $archive->after_copy = null;
+    et_check($attempt !== null && !$attempt['published'] && $attempt['reason_code'] === 'sms_source_lock_active'
+        && !file_exists($newPath) && (int)$run['archived_rows'] === 1 && (int)$run['deleted_rows'] === 0,
+        'A regular copy retains the source lock and excludes the competing archive publication');
+    $publication = $join($spawn());
+} else {
+    throw new InvalidArgumentException('Use --sms-publication guards|publisher-held|worker-held');
 }
-$attempt = null;
-$lists = 0;
-$archive->after_inventory = static function () use (&$lists, &$attempt, $deleting, $archive, $generationLock, $oldPath, $spawnPublisher, $joinPublisher): void {
-    if (++$lists !== ($deleting ? 3 : 2)) { return; }
-    $archive->after_inventory = null;
-    et_check(empty($generationLock->acquire_for_archive($oldPath)['acquired']),
-        'The real worker retains the historical generation lock after its final directory snapshot');
-    $attempt = $joinPublisher($spawnPublisher());
-};
-$run = $step($run);
-et_check($attempt !== null && !$attempt['success'] && !$attempt['published'] && $attempt['reason_code'] === 'sms_source_lock_active'
-    && !file_exists($newPath), 'Shared SMS lock rejects publication immediately after the final ' . ($deleting ? 'DELETE' : 'correction') . ' inventory snapshot');
-et_check((int)$wpdb->get_var('SELECT assignments FROM ' . $summary) === 5 && (int)$run['deleted_rows'] === ($deleting ? 1 : 0),
-    'The worker action remains valid because the competing new history was not published');
-$published = $joinPublisher($spawnPublisher());
-et_check($published['success'] && $published['published'] && is_file($oldPath) && is_file($newPath),
-    'The same prepared restoration publishes after the worker releases its lease, preserving the old file');
-$run = $step($run);
-et_check($run['worker_phase'] === 'sms_recheck', 'The subsequent worker observes publication and invalidates the saved group basis');
-$run = $until($run, 'completed');
-$state = json_decode($run['gate_results_json'], true, 512, JSON_THROW_ON_ERROR);
-et_check($state['groups'][$groupId]['after']['counters']['assignments']['expected'] === 1
-    && $state['groups'][$groupId]['after']['status'] === 'outside_tolerance' && (int)$run['deleted_rows'] === ($deleting ? 1 : 0),
-    'New history is remeasured before any further action; only the deletion completed before publication remains counted');
+
+et_check($publication['success'] && $publication['published'] && is_file($oldPath) && is_file($newPath),
+    'The staged generation publishes after its peer releases the lock, preserving the original archive');
+$published_digest = hash_file('sha256',$newPath);
+for ($i=0; $i<5 && $run['finished_at']===null; ++$i) { $run = $step($run); }
+et_check($run['status'] === 'completed' && $run['archive_db_path'] === $oldPath && (int)$run['deleted_rows'] === 1
+    && hash_file('sha256',$newPath) === $published_digest,
+    'The same Variant 2 run resumes against its frozen generation and leaves the published generation intact');

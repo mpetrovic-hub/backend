@@ -1239,7 +1239,8 @@ TEXT;
         }
         try {
             $run = $this->build_retention_cleanup_run_repository()->find_open_run_for_source($key);
-            if ($run === null || empty($run['enabled']) || ($run['status'] ?? '') === 'blocked') { return; }
+            if ($run === null || empty($run['enabled']) || ($run['status'] ?? '') === 'blocked'
+                || ($run['gate_status'] ?? '') !== 'not_required' || ($run['worker_phase'] ?? '') !== 'sms_archive') { return; }
             $this->schedule_retention_cleanup_worker(0, $key);
             $confirmed = $this->confirm_retention_cleanup_worker_schedule(['success' => true], $key);
             if (empty($confirmed['success'])) {

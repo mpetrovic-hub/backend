@@ -31,6 +31,7 @@ $GLOBALS['retention_test_schedule_failures'] = 1;
 $result = $plugin->run_retention_cleanup_worker($key);
 $progressed = $runs->find_run_by_id((int) $admitted['id']);
 et_check($progressed['finished_at'] === null && $result['success'] === false
+    && (int) $progressed['archived_rows'] === 1 && (int) $progressed['deleted_rows'] === 0
     && $result['scheduling_error_code'] === 'retention_worker_schedule_failed'
     && wp_next_scheduled('kiwi_retention_cleanup_worker', [$key]) === false,
     'A real SMS worker exposes an unconfirmed continuation after storing its progress');

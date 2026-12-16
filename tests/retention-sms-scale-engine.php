@@ -8,10 +8,6 @@ if (!in_array($size, ['full', 'smoke'], true) || !in_array($scenario, ['steady',
 }
 $eligible = $size === 'full' ? 659321 : 5000;
 $protected = $size === 'full' ? 26175 : 250;
-$otherCode = getenv('KIWI_SMS_OTHER_CODE_ROOT');
-if ($scenario === 'interrupted' && (!is_string($otherCode) || !is_dir($otherCode . '/includes'))) {
-    throw new RuntimeException('The interrupted scale case requires an explicit baseline code snapshot');
-}
 $root = sys_get_temp_dir() . '/kiwi-sms192-scale-' . bin2hex(random_bytes(8));
 mkdir($root . '/sqlite', 0700, true);
 echo 'SCALE_FIXTURE ', json_encode(['root'=>$root, 'database'=>$database]), "\n";
@@ -99,7 +95,7 @@ if (getenv('KIWI_SMS_SCALE_PARITY') === '1') {
 $engagementSource = (new Kiwi_Retention_Source_Registry())->get('landing_session_engagements');
 et_full_row($engagementSource, et_engagement(900001, '2026-01-01 01:00:00', ['updated_at'=>'2026-01-01 01:00:00']));
 $context = ['database'=>$database, 'root'=>$root, 'now'=>'2026-11-28 17:57:54', 'cron'=>[], 'action'=>'scheduler',
-    'row_budget'=>50000, 'other_writer_after'=>$scenario === 'interrupted' ? min(249000, (int) floor($eligible / 1000) * 500) : 0];
+    'row_budget'=>50000, 'other_writer_after'=>$scenario === 'interrupted' ? 500 : 0];
 $contextPath = $root . '/context.json';
 $started = sms_test_child($context, $contextPath);
 $initial = $started['run'];
@@ -131,55 +127,38 @@ $sourceFingerprint = static function (string $where) use ($wpdb, $source, $colum
 $expected = $sourceFingerprint('WHERE ' . $predicate);
 $protectedBefore = $sourceFingerprint('WHERE NOT (' . $predicate . ')');
 $context['cron'] = $started['cron']; $context['action'] = 'worker';
-$history = []; $busyEntry = false; $busyPage = false; $scheduleFault = false; $recovered = false;
-$busyCorrection = false; $busyPackage = false;
-$otherWrite = false; $partial = false; $rollback = false; $run = $initial;
+$history = [];
+$otherWrite = false;
+$partial = false;
+$generationWait = false;
+$recovered = false;
+$run = $initial;
 $activeStarted = hrtime(true);
 for ($step = 0; $step < 10000 && $run['finished_at'] === null; ++$step) {
     $context['cron'] = array_values(array_filter($context['cron'], static fn(array $event): bool =>
         !($event['hook'] === 'kiwi_retention_cleanup_worker' && ($event['args'][0] ?? '') === 'sms_body_variant_assignments')));
-    $context['busy_on_acquisition'] = 0; $context['fail_schedule'] = false; $context['row_budget'] = 50000;
-    $action = 'normal'; $codeRoot = '';
-    if ($otherWrite && $run['worker_phase'] === 'sms_correction' && !$busyCorrection) {
-        $context['busy_on_acquisition'] = 2; $action = 'correction-wait';
-    } elseif ($otherWrite && $run['worker_phase'] === 'sms_recheck') {
-        if (!$busyEntry) { $context['busy_on_acquisition'] = 1; $action = 'entry-wait'; $busyEntry = true; }
-        elseif (!$busyPage) { $context['busy_on_acquisition'] = 2; $action = 'page-wait'; $busyPage = true; }
-        elseif (!$scheduleFault) { $context['fail_schedule'] = true; $action = 'schedule-failure'; $scheduleFault = true; }
-    } elseif ($otherWrite && $recovered && $run['worker_phase'] === 'sms_archive') {
-        if (!$busyPackage) { $context['busy_on_acquisition'] = 2; $action = 'package-wait'; }
-        elseif (!$partial) { $context['row_budget'] = 750; $action = 'partial'; }
-        elseif (!$rollback) { $codeRoot = $otherCode; $action = 'rollback-worker'; }
-    }
+    $action = $scenario !== 'interrupted' ? 'normal'
+        : ([0=>'partial',1=>'generation-wait',2=>'schedule-failure'][$step] ?? 'normal');
+    $context['busy_on_acquisition'] = $action === 'generation-wait' ? 1 : 0;
+    $context['fail_schedule'] = $action === 'schedule-failure';
+    $context['row_budget'] = $action === 'partial' || $action === 'schedule-failure' ? 750 : 50000;
     $before = $run;
-    $record = sms_test_child($context, $contextPath, $codeRoot);
+    $record = sms_test_child($context, $contextPath);
     $record['action'] = $action;
     $run = $record['run']; $context['cron'] = $record['cron'];
     if ($record['other_write_applied']) { $otherWrite = true; $context['other_writer_after'] = 0; }
     if ($run['run_id'] !== $initial['run_id'] || $run['status'] === 'failed') { throw new RuntimeException('The scale run was replaced or failed: ' . json_encode($record)); }
     $work = (int) $run['archived_rows'] - (int) $before['archived_rows'] + (int) $run['deleted_rows'] - (int) $before['deleted_rows'];
     if ($work < 0 || $work > $context['row_budget']) { throw new RuntimeException('The scale worker exceeded its row-action budget'); }
-    if (in_array($action, ['entry-wait', 'page-wait'], true)) {
+    et_check($record['worker_sha256'] === sms_test_worker_digest(ABSPATH), 'A fresh callback loads the tested SMS worker revision');
+    if ($action === 'generation-wait') {
         et_check($record['lock_wait_injected'] && $work === 0 && $run['state_sha256'] === $before['state_sha256'],
-            'A large saved review survives ' . $action);
-    } elseif ($action === 'correction-wait') {
-        et_check($record['lock_wait_injected'] && $work === 0 && $run['state_sha256'] === $before['state_sha256'],
-            'The large correction finding survives contention after its outer inventory check');
-        $busyCorrection = true;
-    } elseif ($action === 'package-wait' && $record['lock_wait_injected']) {
-        et_check($work === 0 && $run['groups_sha256'] === $before['groups_sha256']
-            && empty($run['inventory_interrupted']), 'The large package finding survives contention after its outer inventory check');
-        $busyPackage = true;
-    } elseif ($action === 'partial' && $work > 0) {
-        et_check($work <= 750 && in_array($run['pending_stage'], ['copy', 'delete'], true)
-            && (int) $run['pending_members'] > 0, 'The large run leaves a real unconsumed receipt within its small work budget');
+            'The open packet and all remaining originals survive a real generation lock');
+        $generationWait = true;
+    } elseif ($action === 'partial') {
+        et_check($work === 750 && $run['pending_stage'] === 'delete' && (int)$run['pending_members'] === 250,
+            'The 750-action callback retains exactly half of its verified 500-ID packet');
         $partial = true;
-    } elseif ($action === 'rollback-worker') {
-        et_check($work > 0 && $record['pid'] !== getmypid()
-            && $record['worker_sha256'] === sms_test_worker_digest($otherCode)
-            && $record['worker_sha256'] !== sms_test_worker_digest(ABSPATH),
-            'A fresh baseline worker advances the new large partial checkpoint');
-        $rollback = true;
     } elseif ($action === 'schedule-failure') {
         et_check($record['result']['success'] === false && ($record['result']['scheduling_error_code'] ?? '') === 'retention_worker_schedule_failed'
             && $context['cron'] === [], 'A missing large-run continuation is reported after committed progress');
@@ -211,38 +190,33 @@ $sqlite = new PDO('sqlite:file:' . $run['archive_db_path'] . '?mode=ro', null, n
 $sqlite->exec('PRAGMA query_only=ON');
 et_check($fingerprint($sqlite->query('SELECT * FROM "' . $source['source_table'] . '" ORDER BY id'), $columns) === $expected,
     'Every archived original matches the independent full-column fingerprint taken before deletion');
-$manifest = json_decode($wpdb->get_var('SELECT JSON_EXTRACT(gate_results_json,\'$.deleted_batches\') FROM '
-    . $f['runs']->get_table_name() . ' WHERE id=' . (int) $run['id']), true, 512, JSON_THROW_ON_ERROR);
-$membership = [];
-foreach ($manifest as $entryNumber=>$entry) {
-    foreach ($entry['ids'] as $id) {
-        if (isset($membership[$id])) { throw new RuntimeException('A scale original was acknowledged twice'); }
-        $membership[$id] = $entryNumber;
-    }
-}
 $verified = 0;
-$query = $sqlite->query('SELECT s.*,EXISTS(SELECT 1 FROM archive_batch_rows r WHERE r.archive_batch_id=s._archive_batch_id
-    AND r.source_pk=s._source_pk) AS exact_receipt FROM "' . $source['source_table'] . '" s ORDER BY s._source_pk');
+$query = $sqlite->prepare('SELECT s.id,s._source_pk,b.archive_db_path,b.status,b.finished_at,b.cutoff_column,b.cutoff_value,r.source_pk
+    FROM "' . $source['source_table'] . '" s LEFT JOIN archive_batch_rows r ON r.archive_batch_id=s._archive_batch_id
+    AND r.source_pk=s._source_pk LEFT JOIN archive_batches b ON b.archive_batch_id=r.archive_batch_id
+    AND b.source_key=? AND b.source_table=? ORDER BY s._source_pk');
+$query->execute([$source['source_key'],$source['source_table']]);
 while ($row = $query->fetch(PDO::FETCH_ASSOC)) {
-    $entry = isset($membership[$row['_source_pk']]) ? $manifest[$membership[$row['_source_pk']]] : null;
-    if ($entry === null || (int) $row['exact_receipt'] !== 1 || (int) $row['id'] !== (int) $row['_source_pk']
-        || $entry['batch_id'] !== $row['_archive_batch_id']) { throw new RuntimeException('Missing exact scale deletion receipt'); }
-    foreach ($entry['group'] as $field=>$value) { if ($row[$field] !== $value) { throw new RuntimeException('Wrong scale receipt group'); } }
+    if ((int)$row['id'] !== (int)$row['source_pk'] || (int)$row['id'] !== (int)$row['_source_pk']
+        || $row['archive_db_path'] !== $run['archive_db_path'] || $row['status'] !== 'success'
+        || empty($row['finished_at']) || $row['cutoff_column'] !== 'created_at' || $row['cutoff_value'] !== $run['cutoff_value']) {
+        throw new RuntimeException('An archived scale original has no exact receipt in its frozen scope');
+    }
     ++$verified;
 }
-et_check($verified === $eligible && count($membership) === $eligible, 'All deleted IDs have one exact manifest owner and their current SQLite batch receipt');
+et_check($verified === $eligible, 'All deleted IDs have their complete copy and exact SQLite batch receipt');
 $maxBatch = (int) $sqlite->query("SELECT MAX(n) FROM (SELECT COUNT(*) n FROM archive_batch_rows r JOIN archive_batches b
     ON b.archive_batch_id=r.archive_batch_id WHERE b.source_key='sms_body_variant_assignments' GROUP BY r.archive_batch_id)")->fetchColumn();
 et_check($maxBatch <= 500 && $sqlite->query('PRAGMA integrity_check')->fetchAll(PDO::FETCH_COLUMN) === ['ok'],
     'The completed SQLite archive is intact and every real SMS package remains bounded to 500 IDs');
-if ($scenario === 'interrupted') { et_check($otherWrite && $busyEntry && $busyPage && $busyCorrection && $busyPackage
-    && $scheduleFault && $recovered && $partial && $rollback,
-    'The full run includes other-source writes, both waits, daily recovery, a partial packet and a baseline rollback worker'); }
-$groups = json_decode($wpdb->get_var('SELECT JSON_EXTRACT(gate_results_json,\'$.groups\') FROM '
-    . $f['runs']->get_table_name() . ' WHERE id=' . (int) $run['id']), true, 512, JSON_THROW_ON_ERROR);
-et_check(count($groups) === 126 && count(array_filter($groups, static fn(array $group): bool =>
-    isset($group['initial_mysql_baseline']) && ($group['after']['status'] ?? '') === 'passed')) === 126,
-    'All original groups retain their initial MySQL baseline and a final passed finding');
+if ($scenario === 'interrupted') {
+    et_check($otherWrite && $generationWait && $recovered && $partial,
+        'The scale run includes a concurrent source write, protected packet, failed scheduling and next-day recovery');
+}
+$state = json_decode($f['runs']->find_run_by_id((int)$run['id'])['gate_results_json'], true, 512, JSON_THROW_ON_ERROR);
+et_check($run['gate_status'] === 'not_required' && !array_key_exists('pending_archive',$state)
+    && !array_key_exists('groups',$state) && !array_key_exists('deleted_batches',$state),
+    'The complete scale audit retains neither open IDs nor group findings or historical deletion lists');
 $parity = null;
 if (getenv('KIWI_SMS_SCALE_PARITY') === '1') {
     $finalAudit = $f['runs']->find_run_by_id((int)$run['id']);
