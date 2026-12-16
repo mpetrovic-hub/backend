@@ -42,7 +42,7 @@ class Kiwi_Operational_Event_Service
         }
     }
 
-    public function get_latest_event_for_correlation(string $correlation_key): ?array
+    public function get_latest_event_for_correlation(string $correlation_key, bool $require_read = false): ?array
     {
         $correlation_key = $this->normalize_key($correlation_key, 191);
         if ($correlation_key === '') {
@@ -52,6 +52,9 @@ class Kiwi_Operational_Event_Service
         try {
             return $this->repository->find_latest_by_correlation_key($correlation_key);
         } catch (Throwable $error) {
+            if ($require_read) {
+                throw $error;
+            }
             return null;
         }
     }

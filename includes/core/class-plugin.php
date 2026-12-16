@@ -52,6 +52,7 @@ class Kiwi_Plugin
     {
         add_action('wp_enqueue_scripts', [$this, 'enqueue_assets']);
 
+        add_action('init', [$this, 'check_archive_freshness_completion']);
         add_action('init', [$this, 'handle_frontend_auth']);
         add_action('init', [$this, 'register_shortcodes']);
         add_action('init', [$this, 'register_rest_routes']);
@@ -76,6 +77,13 @@ class Kiwi_Plugin
         add_action('init', [$this, 'maybe_run_dimoco_test']);
         add_action('init', [$this, 'maybe_run_refund_batch_test']);
         add_action('template_redirect', [$this, 'maybe_render_landing_page']);
+    }
+
+    public function check_archive_freshness_completion(): void
+    {
+        if (defined('DOING_CRON') && DOING_CRON) {
+            (new Kiwi_Retention_Archive_Health_Service())->check_freshness_completion();
+        }
     }
 
     public function enqueue_assets(): void

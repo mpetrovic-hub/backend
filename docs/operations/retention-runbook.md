@@ -317,6 +317,14 @@ Read `state.activated_at`, `last_confirmed_attempt` (ID, outcome and original `a
 
 The daily monitor remains independent while weekly operation is disabled or a functional check fails. It sends no automatic email, creates no Odin issue, and adds no notifier or supplementary test/week schedule. Actual deployment, activation and later operating acceptance remain separate tasks.
 
+#### Missing daily completion
+
+The existing Hostinger minute cron invokes `wp-cron.php`. On an actual WordPress cron bootstrap, the plugin compares the stored `last_freshness_completed_at` with that UTC day's expected **05:00 UTC** start once the **06:00 UTC** deadline has passed. The day is eligible only when monitoring was activated by its planned start. A late cron checks when it actually runs. An ordinary page request does not perform the check. The check neither launches a daily or weekly run nor records their completion.
+
+Use the read-only archive `status` and the `retention_archive_freshness_availability` correlation in `wp_kiwi_operational_events`. A missing confirmed completion opens a daily incident and subsequent distinct missed UTC executions extend it. For each such event, `expected_start_at` identifies the expected execution and `last_freshness_completed_at` records the previously confirmed completion when available. The next WordPress cron that reads a later confirmed completion covering the open gap resolves only that daily incident. The operations history retains the original events and any independent weekly or corruption incidents.
+
+If the daily script fails before starting PHP, check the Hostinger cron output. If PHP starts, check its configured error log for the daily command's `Archive health freshness did not complete:` or the separate check's `Archive health freshness monitoring could not confirm its result:`. A diagnostic alone does not confirm an event. Use read-only status and the event history to confirm which evidence was actually stored. The next available WordPress cron reads persisted state again, including after a lost write acknowledgement.
+
 ### Existing local diagnosis and recovery
 
 `diagnose` accepts an exact discovered archive basename and is strictly read-only: path-like input is rejected, and it neither raises/resolves Incidents nor changes safety state. `unblock` applies the same basename rule, always requires `--confirm`, refuses open Pending, and completes its own read-only `integrity_check` before recovery effects. A matching corruption sentinel or open Corruption Incident must already exist on source `A` and is revalidated under its generation lock. A healthy archive cannot enter recovery or terminalize resumable runs.

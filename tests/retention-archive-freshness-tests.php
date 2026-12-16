@@ -62,6 +62,84 @@ function kiwi_test_freshness_result_fixture(array $f, string $id, string $outcom
     });
 }
 
+kiwi_run_test('Archive freshness monitor reports a missing UTC completion once per scheduled day', function (): void {
+    $f = kiwi_test_freshness_service('2026-03-20T05:00:00Z');
+    $service = $f['service'];
+    $service->freshness(true, true);
+    $before = $service->status()['state'];
+    $key = 'retention_archive_freshness_availability';
+
+    $f['clock']->now = new DateTimeImmutable('2026-03-21T05:59:59Z');
+    $service->check_freshness_completion();
+    kiwi_assert_same([], $service->status()['open_incidents'], 'The UTC deadline has not passed.');
+
+    $f['clock']->now = new DateTimeImmutable('2026-03-21T06:00:00Z');
+    $service->check_freshness_completion();
+    $open = $service->status()['open_incidents'];
+    kiwi_assert_same([$key], array_column($open, 'correlation_key'), 'Read-only status shows the daily incident.');
+    kiwi_assert_same('raised', $open[0]['lifecycle_action'], 'The first missed completion opens the incident.');
+    kiwi_assert_same('Für die tägliche Frischekontrolle seit dem geplanten Start um 05:00 UTC fehlt ein bestätigter Abschluss.',
+        $open[0]['message'], 'The operator sees the agreed message.');
+    $latest = $f['events']->find_latest_by_correlation_key($key);
+    kiwi_assert_same('retention', $latest['area'], 'The incident belongs to retention.');
+    kiwi_assert_same('error', $latest['severity'], 'A missing completion is an error.');
+    kiwi_assert_same('retention_archive_health_unavailable', $latest['event_type'], 'The shared event type is reused.');
+    $context = json_decode($latest['context_json'], true, 512, JSON_THROW_ON_ERROR);
+    kiwi_assert_same('2026-03-21T05:00:00Z', $context['expected_start_at'], 'The expected execution is identifiable.');
+    kiwi_assert_same($before['last_freshness_completed_at'], $context['last_freshness_completed_at'], 'The previously confirmed completion is identifiable.');
+    kiwi_assert_same($before, $service->status()['state'], 'The monitor does not alter health state.');
+
+    $f['clock']->now = new DateTimeImmutable('2026-03-21T06:01:00Z');
+    $service->check_freshness_completion();
+    kiwi_assert_same($latest, $f['events']->find_latest_by_correlation_key($key), 'The same UTC day keeps the original event.');
+    $f['clock']->now = new DateTimeImmutable('2026-03-22T06:07:00Z');
+    $service->check_freshness_completion();
+    kiwi_assert_same(['raised', 'repeated'], array_column($f['events']->rows, 'lifecycle_action'), 'A distinct missed execution extends the incident.');
+    kiwi_assert_same(0, $f['probe']->scans, 'Monitoring does not start any archive scan.');
+});
+
+kiwi_run_test('Archive freshness monitor resolves only a covered daily incident after confirmed completion', function (): void {
+    $f = kiwi_test_freshness_service('2026-03-20T05:00:00Z');
+    $service = $f['service'];
+    $daily_key = 'retention_archive_freshness_availability';
+    $weekly_key = 'retention_archive_health_availability';
+    $service->freshness(true, true);
+    $service->fail_attempt(null, 'start', 'Synthetic missing weekly run.');
+    $event_service = new Kiwi_Operational_Event_Service($f['events']);
+    $event_service->record_failure(['area' => 'retention', 'severity' => 'critical',
+        'event_type' => 'retention_archive_corruption_detected', 'correlation_key' => 'corruption_fixture',
+        'message' => 'Synthetic confirmed corruption.']);
+    file_put_contents($f['path'] . '.lock.write-blocked', "kiwi_retention_archive_write_blocked_v1\n");
+
+    $f['clock']->now = new DateTimeImmutable('2026-03-21T06:00:00Z');
+    $service->check_freshness_completion();
+    $raised = $f['events']->find_latest_by_correlation_key($daily_key);
+    $f['clock']->now = new DateTimeImmutable('2026-03-21T07:00:00Z');
+    kiwi_assert_same(0, $service->freshness()['_exit_code'], 'A real daily run provides a confirmed completion.');
+    $confirmed = $service->status()['state'];
+    $service->check_freshness_completion();
+    $service->check_freshness_completion();
+
+    $incidents = array_column($service->status()['open_incidents'], 'correlation_key');
+    sort($incidents);
+    kiwi_assert_same(['corruption_fixture', $weekly_key], $incidents, 'Recovery affects only the daily incident.');
+    $daily = array_values(array_filter($f['events']->rows, static fn(array $event): bool => $event['correlation_key'] === $daily_key));
+    kiwi_assert_same(['raised', 'resolved'], array_column($daily, 'lifecycle_action'), 'One resolution follows the original event.');
+    kiwi_assert_same($raised, $daily[0], 'The original alert remains in history.');
+    $context = json_decode($daily[1]['context_json'], true, 512, JSON_THROW_ON_ERROR);
+    kiwi_assert_same($confirmed['last_freshness_completed_at'], $context['last_freshness_completed_at'],
+        'Recovery quotes only the confirmed completion.');
+    kiwi_assert_same($confirmed, $service->status()['state'], 'Monitoring never advances the confirmed completion.');
+    kiwi_assert_same(false, $service->status()['target']['protection']['allowed'], 'The corruption block stays in force.');
+
+    $f['clock']->now = new DateTimeImmutable('2026-03-22T05:00:00Z');
+    $service->freshness();
+    $f['clock']->now = new DateTimeImmutable('2026-03-22T06:01:00Z');
+    $service->check_freshness_completion();
+    kiwi_assert_same($daily[1], $f['events']->find_latest_by_correlation_key($daily_key),
+        'A normally completed daily run produces no daily event.');
+});
+
 kiwi_run_test('Archive freshness activates explicitly once and keeps daily execution separate from archive evidence', function (): void {
     $f = kiwi_test_freshness_service('2026-03-20T22:30:00Z');
     kiwi_assert_same(2, $f['service']->freshness()['_exit_code'], 'Unactivated monitoring must not silently start.');

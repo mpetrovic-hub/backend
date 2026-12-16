@@ -6,6 +6,7 @@ if (!defined('ABSPATH')) {
 
 class Kiwi_Retention_Archive_Health_Service
 {
+    private const FRESHNESS_CORRELATION = 'retention_archive_freshness_availability';
     private $controller;
     private $health_store;
     private $operational_event_service;
@@ -114,6 +115,106 @@ class Kiwi_Retention_Archive_Health_Service
             error_log('Archive health freshness did not complete: ' . $result['message']);
             return $result;
         }
+    }
+
+    public function check_freshness_completion(): array
+    {
+        try {
+            $now = ($this->clock)()->setTimezone(new DateTimeZone('UTC'));
+            $scheduled = $now->setTime(5, 0);
+            $due = $now >= $scheduled->modify('+1 hour');
+            $state = $this->health_store->read()['state'];
+            $action = 'none';
+            if ($state['activated_at'] !== null) {
+                $latest = $this->operational_event_service->get_latest_event_for_correlation(self::FRESHNESS_CORRELATION, true);
+                $expected = $scheduled->format('Y-m-d\TH:i:s\Z');
+                $recovery_due = $this->freshness_completion_covers_incident($state, $latest);
+                $report_due = $due && ($latest['reference_id'] ?? '') < $expected
+                    && $this->freshness_completion_is_missing($state, $scheduled);
+                if ($recovery_due || $report_due) {
+                    $action = $this->health_store->with_confirmed_state(
+                        function (array $view, Kiwi_Database_Lock_Guard $guard) use ($due, $scheduled): string {
+                            return $this->report_freshness_completion($view['state'], $scheduled, $due, $guard);
+                        }
+                    );
+                }
+            }
+            if ($action === '') { throw new RuntimeException('health_freshness_event_unconfirmed'); }
+            return ['result' => 'ok', 'incident_action' => $action, '_exit_code' => 0];
+        } catch (Throwable $error) {
+            $result = $this->attempt_error('check_freshness_completion', $error->getMessage());
+            error_log('Archive health freshness monitoring could not confirm its result: ' . $result['message']);
+            return $result;
+        }
+    }
+
+    private function report_freshness_completion(
+        array $state,
+        DateTimeImmutable $scheduled,
+        bool $due,
+        Kiwi_Database_Lock_Guard $guard
+    ): string {
+        $action = 'none';
+        if ($state['last_freshness_completed_at'] !== null) {
+            $action = $this->operational_event_service->record_recovery_action_if([
+                'area' => 'retention',
+                'severity' => 'info',
+                'event_type' => 'retention_archive_health_unavailable',
+                'correlation_key' => self::FRESHNESS_CORRELATION,
+                'reference_type' => 'retention_archive_health',
+                'reference_id' => $state['last_freshness_completed_at'],
+                'message' => 'Die tägliche Frischekontrolle hat einen bestätigten Abschluss gespeichert.',
+                'context' => ['last_freshness_completed_at' => $state['last_freshness_completed_at']],
+            ], fn(?array $latest): bool => $this->freshness_completion_covers_incident($state, $latest), $guard);
+        }
+        if ($action !== '' && $due && $this->freshness_completion_is_missing($state, $scheduled)) {
+            $failure = $this->record_missing_freshness_completion($state, $scheduled, $guard);
+            if ($failure !== 'none') { return $failure; }
+        }
+        return $action;
+    }
+
+    private function freshness_completion_covers_incident(array $state, ?array $latest): bool
+    {
+        $completed_at = $state['last_freshness_completed_at'];
+        if ($completed_at === null || !in_array($latest['lifecycle_action'] ?? '', ['raised', 'repeated'], true)) {
+            return false;
+        }
+        $expected = $latest['reference_id'] ?? '';
+        $format = 'Y-m-d\TH:i:s\Z';
+        $scheduled = DateTimeImmutable::createFromFormat('!' . $format, $expected, new DateTimeZone('UTC'));
+        if ($scheduled === false || $scheduled->format($format) !== $expected) {
+            throw new RuntimeException('health_freshness_event_unreadable');
+        }
+        return new DateTimeImmutable($completed_at) >= $scheduled;
+    }
+
+    private function freshness_completion_is_missing(array $state, DateTimeImmutable $scheduled): bool
+    {
+        $activated_at = $state['activated_at'];
+        $completed_at = $state['last_freshness_completed_at'];
+        return $activated_at !== null && new DateTimeImmutable($activated_at) <= $scheduled
+            && ($completed_at === null || new DateTimeImmutable($completed_at) < $scheduled);
+    }
+
+    private function record_missing_freshness_completion(
+        array $state,
+        DateTimeImmutable $scheduled,
+        Kiwi_Database_Lock_Guard $guard
+    ): string {
+        $expected = $scheduled->format('Y-m-d\TH:i:s\Z');
+        return $this->operational_event_service->record_failure_action_if([
+            'area' => 'retention',
+            'severity' => 'error',
+            'event_type' => 'retention_archive_health_unavailable',
+            'correlation_key' => self::FRESHNESS_CORRELATION,
+            'idempotency_key' => self::FRESHNESS_CORRELATION . '_' . $scheduled->format('Y-m-d'),
+            'reference_type' => 'retention_archive_health',
+            'reference_id' => $expected,
+            'message' => 'Für die tägliche Frischekontrolle seit dem geplanten Start um 05:00 UTC fehlt ein bestätigter Abschluss.',
+            'context' => ['reason_code' => 'health_freshness_completion_missing',
+                'expected_start_at' => $expected, 'last_freshness_completed_at' => $state['last_freshness_completed_at']],
+        ], static fn(?array $latest): bool => ($latest['reference_id'] ?? '') < $expected, $guard);
     }
 
     public function status(?string $attempt_id = null): array

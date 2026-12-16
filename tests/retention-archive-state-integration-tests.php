@@ -375,6 +375,77 @@ try {
             && count($events) === 2 && (new Kiwi_Operational_Event_Repository())->get_recent() === $events,
             'an expired guard cannot append a new repeated failure');
         $db->pdo->exec('DELETE FROM probe_kiwi_operational_events');
+
+        $freshness_key = 'retention_archive_freshness_availability';
+        $saved_events = new Kiwi_Operational_Event_Repository();
+        $clock->now = new DateTimeImmutable('2026-03-01T04:59:59Z');
+        aht_assert($daily->check_freshness_completion()['_exit_code'] === 0 && $saved_events->get_recent() === [],
+            'minutes before activation leave the daily event table empty');
+        $clock->now = new DateTimeImmutable('2026-03-01T05:00:00Z');
+        $daily->freshness(true, true);
+        $unchanged = $daily->status()['state'];
+        $clock->now = new DateTimeImmutable('2026-03-02T05:59:59Z');
+        aht_assert($daily->check_freshness_completion()['_exit_code'] === 0 && $saved_events->get_recent() === [],
+            'a missing daily completion produces no row before the UTC grace period ends');
+        $clock->now = new DateTimeImmutable('2026-03-02T06:00:00Z');
+        foreach (['SELECT option_value', 'SELECT * FROM probe_kiwi_operational_events', 'INSERT INTO probe_kiwi_operational_events'] as $fault) {
+            $db->before = static function (string $sql) use ($fault): void {
+                if (str_starts_with($sql, $fault)) { throw new RuntimeException('controlled error detail'); }
+            };
+            $failed_monitor = $daily->check_freshness_completion();
+            $db->before = null;
+            aht_assert($failed_monitor['_exit_code'] === 2 && $saved_events->get_recent() === [],
+                'a failed read or write remains unconfirmed and stores no daily alert: ' . $fault);
+        }
+        $db->after = static function (string $sql, $result, $connection) {
+            if (str_starts_with($sql, 'INSERT INTO probe_kiwi_operational_events')) {
+                $connection->before = static function (string $query): void {
+                    if (str_starts_with($query, 'SELECT * FROM probe_kiwi_operational_events')) {
+                        throw new RuntimeException('controlled interruption after event insert');
+                    }
+                };
+            }
+            return $result;
+        };
+        $unconfirmed_alert = $daily->check_freshness_completion();
+        $db->before = $db->after = null;
+        $stored_alert = $saved_events->find_latest_by_correlation_key($freshness_key);
+        aht_assert($unconfirmed_alert['_exit_code'] === 2 && ($stored_alert['lifecycle_action'] ?? '') === 'raised',
+            'a lost readback is unconfirmed even when the daily alert actually committed');
+        $clock->now = new DateTimeImmutable('2026-03-02T06:01:00Z');
+        aht_assert($daily->check_freshness_completion()['_exit_code'] === 0
+            && $saved_events->get_recent() === [$stored_alert] && $daily->status()['state'] === $unchanged,
+            'the next observed minute reads the real state and keeps the original row without changing health options');
+        [$status_exit, $wire_status, $status_log] = aht_transport($database, $f['path'], 'status',
+            ['schema_version' => 1, 'attempt_id' => null]);
+        $status_answer = json_decode($wire_status, true, 512, JSON_THROW_ON_ERROR);
+        aht_assert($status_exit === 0 && $status_log === '' && $status_answer['state'] === $unchanged
+            && array_column($status_answer['open_incidents'], 'correlation_key') === [$freshness_key],
+            'the existing restricted status process reads the daily incident without changing durable health state');
+        $clock->now = new DateTimeImmutable('2026-03-03T06:00:00Z');
+        aht_assert($daily->check_freshness_completion()['incident_action'] === 'repeated',
+            'the next independent daily gap appends a repeated event');
+        $clock->now = new DateTimeImmutable('2026-03-03T07:00:00Z');
+        aht_assert($daily->freshness()['_exit_code'] === 0 && $daily->check_freshness_completion()['incident_action'] === 'resolved'
+            && array_column($saved_events->get_recent(), 'lifecycle_action') === ['resolved', 'repeated', 'raised']
+            && $daily->status()['open_incidents'] === [],
+            'a real committed daily completion resolves the incident while leaving all rows in the MariaDB history');
+        $clock->now = new DateTimeImmutable('2026-03-04T06:00:00Z');
+        $competing_completion = null;
+        $db->before = static function (string $sql, Archive_Health_Test_Database $connection) use ($other_daily, $other, &$competing_completion): void {
+            if (!str_starts_with($sql, 'SELECT GET_LOCK(') || !str_contains($sql, 'kiwi_health_')) { return; }
+            $connection->before = null;
+            $GLOBALS['wpdb'] = $other;
+            try { $competing_completion = $other_daily->freshness(); }
+            finally { $GLOBALS['wpdb'] = $connection; }
+        };
+        $rechecked_monitor = $daily->check_freshness_completion();
+        aht_assert($competing_completion['_exit_code'] === 0 && $rechecked_monitor['incident_action'] === 'none'
+            && count($saved_events->get_recent()) === 3 && $daily->status()['state'] === $competing_completion['state'],
+            'the locked monitor reads a competing committed completion and does not append a stale daily alert');
+        $reset();
+        $db->pdo->exec('DELETE FROM probe_kiwi_operational_events');
+        $clock->now = new DateTimeImmutable('2026-03-01T05:00:00Z');
         aht_assert($daily->freshness(true, true)['_exit_code'] === 0, 'real database confirms first freshness activation');
         $clock->now = new DateTimeImmutable('2026-03-09T05:00:00Z');
         $visible_before_completion = false;
