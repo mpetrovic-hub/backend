@@ -65,6 +65,28 @@ class Kiwi_Retention_Archive_Health_Store
     }
 
     /**
+     * Serialize an Operational Events decision against changes to the health state.
+     * The callback receives the confirmed read and can write events through the
+     * existing lock guard. This operation never updates the health options.
+     */
+    public function with_confirmed_state(callable $inspect): string
+    {
+        $db = $this->db();
+        $lock_name = $this->acquire_lock();
+        try {
+            $connection = $this->current_connection();
+            $this->assert_owner($lock_name, $connection);
+            $view = $this->read();
+            $this->assert_owner($lock_name, $connection);
+            $result = $inspect($view, new Kiwi_Database_Lock_Guard($lock_name, $connection));
+            $this->assert_owner($lock_name, $connection);
+            return $result;
+        } finally {
+            $db->get_var($db->prepare('SELECT RELEASE_LOCK(%s)', $lock_name));
+        }
+    }
+
+    /**
      * Both callbacks hold the short health write lock; neither may transfer or scan an archive.
      * The optional preparation confirms external effects in autocommit before the state transaction
      * (notably Operational Events, whose lifecycle lock must not precede their actual commit).
@@ -75,20 +97,10 @@ class Kiwi_Retention_Archive_Health_Store
     {
         if ($attempt_id !== null && !self::valid_attempt_id($attempt_id)) { throw new RuntimeException('health_attempt_invalid'); }
         $db = $this->db();
-        $database = $db->get_var('SELECT DATABASE()');
-        $this->assert_database_ok();
-        if (!is_string($database) || $database === '') { throw new RuntimeException('health_database_unavailable'); }
-        $lock_name = 'kiwi_health_' . substr(hash('sha256', $database . ':' . $this->table()), 0, 48);
-        $acquired = $db->get_var($db->prepare('SELECT GET_LOCK(%s, 5)', $lock_name));
-        $this->assert_database_ok();
-        if ((string) $acquired !== '1') { throw new RuntimeException('health_write_lock_unavailable'); }
-        $connection = null;
+        $lock_name = $this->acquire_lock();
         $transaction = false;
         try {
-            $connection = $db->get_var('SELECT CONNECTION_ID()');
-            $this->assert_database_ok();
-            if (!is_numeric($connection) || (int) $connection < 1) { throw new RuntimeException('health_connection_invalid'); }
-            $connection = (int) $connection;
+            $connection = $this->current_connection();
             $this->assert_owner($lock_name, $connection);
             $engine = $db->get_var($db->prepare('SELECT ENGINE FROM information_schema.TABLES'
                 . ' WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = %s', $this->table()));
@@ -168,6 +180,27 @@ class Kiwi_Retention_Archive_Health_Store
             // A reconnected session cannot release another connection's named lock.
             $db->get_var($db->prepare('SELECT RELEASE_LOCK(%s)', $lock_name));
         }
+    }
+
+    private function acquire_lock(): string
+    {
+        $db = $this->db();
+        $database = $db->get_var('SELECT DATABASE()');
+        $this->assert_database_ok();
+        if (!is_string($database) || $database === '') { throw new RuntimeException('health_database_unavailable'); }
+        $lock_name = 'kiwi_health_' . substr(hash('sha256', $database . ':' . $this->table()), 0, 48);
+        $acquired = $db->get_var($db->prepare('SELECT GET_LOCK(%s, 5)', $lock_name));
+        $this->assert_database_ok();
+        if ((string) $acquired !== '1') { throw new RuntimeException('health_write_lock_unavailable'); }
+        return $lock_name;
+    }
+
+    private function current_connection(): int
+    {
+        $connection = $this->db()->get_var('SELECT CONNECTION_ID()');
+        $this->assert_database_ok();
+        if (!is_numeric($connection) || (int) $connection < 1) { throw new RuntimeException('health_connection_invalid'); }
+        return (int) $connection;
     }
 
     private function write(string $name, string $json, ?array $old, string $lock, int $connection): void

@@ -12796,6 +12796,7 @@ kiwi_run_test('Kiwi_Plugin registers the existing hook surface and asset handles
     $init_callbacks = $GLOBALS['kiwi_test_hooks']['init'] ?? [];
     kiwi_assert_same(
         [
+            'check_archive_freshness_completion',
             'handle_frontend_auth',
             'register_shortcodes',
             'register_rest_routes',
