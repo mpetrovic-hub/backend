@@ -365,14 +365,15 @@ final class Kiwi_Retention_Archive_Health_Controller
         ?string $archive_path = null,
         array $external_context = [],
         ?callable $assert_owner = null,
-        ?Kiwi_Database_Lock_Guard $write_guard = null
+        ?Kiwi_Database_Lock_Guard $write_guard = null,
+        ?string $idempotency_key = null
     ): string {
         $event = [
             'area' => 'retention',
             'severity' => 'error',
             'event_type' => self::AVAILABILITY_EVENT_TYPE,
             'correlation_key' => self::AVAILABILITY_CORRELATION,
-            'idempotency_key' => 'retention_archive_health_availability_' . hash(
+            'idempotency_key' => $idempotency_key ?? 'retention_archive_health_availability_' . hash(
                 'sha256',
                 $started_at . ':' . $operation_order . ':' . $reason_code . ':' . (string) $archive
             ),
@@ -467,11 +468,33 @@ final class Kiwi_Retention_Archive_Health_Controller
         );
     }
 
-    public function record_overdue(?array $last_confirmed_attempt, string $checked_at, string $operation_order,
-        callable $assert_owner, Kiwi_Database_Lock_Guard $write_guard): string
-    {
+    public function overdue_was_recorded(
+        string $observation_key,
+        ?array $last_confirmed_attempt,
+        DateTimeImmutable $scheduled
+    ): bool {
+        if ($this->operational_event_service->has_confirmed_failure(self::AVAILABILITY_CORRELATION, $observation_key)) {
+            return true;
+        }
+
+        // Old rows have no observation key. The current overdue anchor predates this whole scheduled window.
+        return $this->operational_event_service->has_confirmed_legacy_failure(self::AVAILABILITY_CORRELATION,
+            $last_confirmed_attempt['generation'] ?? 'current', 'health_check_overdue', $scheduled, $scheduled->modify('+1 day'));
+    }
+
+    public function record_overdue(
+        ?array $last_confirmed_attempt,
+        string $checked_at,
+        string $observation_key,
+        DateTimeImmutable $scheduled,
+        ?callable $assert_owner,
+        Kiwi_Database_Lock_Guard $write_guard
+    ): string {
+        if ($this->overdue_was_recorded($observation_key, $last_confirmed_attempt, $scheduled)) {
+            return 'none';
+        }
         return $this->record_availability_failure('health_check_overdue', $last_confirmed_attempt['generation'] ?? null,
-            '', $checked_at, $operation_order, null, [], $assert_owner, $write_guard);
+            '', $checked_at, $this->operation_order(microtime(true)), null, [], $assert_owner, $write_guard, $observation_key);
     }
 
     public function record_external_failure(?array $attempt, string $phase, string $message, string $reason_code): string

@@ -31,6 +31,54 @@ sys.modules[spec.name] = health
 spec.loader.exec_module(health)
 
 
+class ProcessTransportTests(unittest.TestCase):
+    def peer(self, status_code, stderr, noise=0):
+        source = (
+            'import sys; sys.stdin.buffer.read(); '
+            'sys.stderr.buffer.write(bytes.fromhex(sys.argv[1])); '
+            'sys.stderr.buffer.write(b"noise" * int(sys.argv[3])); '
+            'sys.stdout.buffer.write(b\'{"schema_version":1,"result":"ok"}\\n\'); '
+            'sys.exit(int(sys.argv[2]))'
+        )
+        return health.ProcessTransport(
+            lambda _action: ([sys.executable, '-c', source, stderr.hex(), str(status_code), str(noise)], {})
+        )
+
+    def test_denied_starter_yields_only_a_fixed_safe_diagnosis(self):
+        diagnostic = (
+            b'bash: line 1: /private/test/kiwi-archive-health-ssh: Permission denied\n'
+            b'test-password=do-not-log\x1b\xff\n'
+        )
+        transport = self.peer(126, diagnostic)
+        with self.assertRaises(health.HealthError) as failure:
+            transport.control('status', {'schema_version': 1, 'attempt_id': None}, 5)
+        self.assertEqual(
+            'SSH-Aktion status fehlgeschlagen (Exit 126): Startskript konnte wegen fehlender Berechtigung nicht gestartet werden.',
+            str(failure.exception),
+        )
+
+
+    def test_large_invalid_stderr_is_safe_on_both_failed_and_successful_exits(self):
+        diagnostic = b'secret=synthetic-secret /private/path \x1b\xff\n'
+        request = {'schema_version': 1, 'attempt_id': None}
+        transport = self.peer(255, diagnostic, noise=200000)
+        with self.assertRaises(health.HealthError) as failure:
+            transport.control('status', request, 5)
+        self.assertEqual('SSH-Aktion status fehlgeschlagen (Exit 255).', str(failure.exception))
+
+        transport = self.peer(0, diagnostic, noise=200000)
+        self.assertEqual({'schema_version': 1, 'result': 'ok'}, transport.control('status', request, 5))
+
+    def test_truncated_stderr_line_cannot_be_treated_as_known_cause(self):
+        message = b'Host key verification failed.'
+        diagnostic = b'x' * (4096 - len(message) - 1) + b'\n' + message
+        request = {'schema_version': 1, 'attempt_id': None}
+        transport = self.peer(255, diagnostic, noise=1)
+        with self.assertRaises(health.HealthError) as failure:
+            transport.control('status', request, 5)
+        self.assertEqual('SSH-Aktion status fehlgeschlagen (Exit 255).', str(failure.exception))
+
+
 class RunnerTests(unittest.TestCase):
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory(prefix='kiwi-attempt-vps-')
@@ -121,6 +169,64 @@ class RunnerTests(unittest.TestCase):
         self.assertEqual('health_run_failed', status['open_incidents'][0]['reason_code'])
         self.assertNotIn(str(self.root), (self.logs / 'run.log').read_text())
 
+    def test_denied_ssh_status_is_confirmed_by_real_fail_and_stored(self):
+        runner = health.ArchiveHealthRunner(self.limits, self.runtime, self.peer('denied-starter'))
+        result = runner.run('scheduled')
+        diagnosis = (
+            'SSH-Aktion status fehlgeschlagen (Exit 126): Startskript konnte wegen fehlender Berechtigung nicht gestartet werden.'
+        )
+        self.assertEqual('failed', result['result'])
+        self.assertTrue(result['failure_confirmed'])
+        self.assertEqual('start', result['phase'])
+        self.assertEqual(diagnosis, result['message'])
+        self.assertIn(diagnosis + ' Failure confirmed.', (self.logs / 'run.log').read_text())
+        self.assertEqual(['status', 'fail'], json.loads((self.root / 'peer-requests.json').read_text()))
+        status = self.status()
+        self.assertEqual(0, status['state']['last_attempt_sequence'])
+        incident, = status['open_incidents']
+        self.assertEqual('retention_archive_health_unavailable', incident['event_type'])
+        self.assertEqual('retention_archive_health_availability', incident['correlation_key'])
+        self.assertEqual('error', incident['severity'])
+        self.assertEqual('health_run_failed', incident['reason_code'])
+        self.assertEqual('raised', incident['lifecycle_action'])
+        self.assertEqual('Archivcheck bei start gescheitert: ' + diagnosis, incident['message'])
+
+    def test_export_child_failure_with_blocked_report_retains_diagnoses_and_protection(self):
+        runner = health.ArchiveHealthRunner(self.limits, self.runtime, self.peer('export-disconnect-fail-unavailable'))
+        result = runner.run('scheduled')
+        self.assertEqual('uncertain', result['result'])
+        self.assertFalse(result['failure_confirmed'])
+        self.assertEqual('copy', result['phase'])
+        diagnosis = 'SSH-Aktion export fehlgeschlagen (Exit 255).'
+        report_diagnosis = 'SSH-Aktion fail fehlgeschlagen (Exit 255): SSH-Verbindung abgelehnt.'
+        self.assertEqual(diagnosis + ' ' + report_diagnosis, result['message'])
+        log = (self.logs / 'run.log').read_text()
+        self.assertIn(diagnosis + ' ' + report_diagnosis + ' Retained for manual inspection.', log)
+        for marker in ('/private/path', 'synthetic-secret', '\x1b', '\ufffd'):
+            self.assertNotIn(marker, log + json.dumps(result, ensure_ascii=False))
+        self.assertEqual(['status', 'export', 'fail'], json.loads((self.root / 'peer-requests.json').read_text()))
+        status = self.status(result['attempt_id'])
+        self.assertEqual(result['attempt_id'], status['state']['active_attempt_id'])
+        self.assertFalse(status['target']['pending']['allowed'])
+        self.assertEqual([], status['open_incidents'])
+        partial = self.data / result['attempt_id'] / 'archive.sqlite.partial'
+        self.assertEqual(5, partial.stat().st_size)
+
+    def test_fail_wire_preserves_the_utf8_byte_limit(self):
+        message = 'x' * 298 + 'ä'
+        request = {'schema_version': 1, 'attempt_id': None, 'phase': 'start',
+                   'reason_code': 'health_run_failed', 'message': message}
+        self.assertEqual(300, len(message.encode('utf-8')))
+        reply = self.transport.control('fail', request, 5)
+        self.assertEqual('failed', reply['result'])
+        incident, = self.status()['open_incidents']
+        self.assertEqual('Archivcheck bei start gescheitert: ' + message, incident['message'])
+
+        with self.assertRaises(health.TransportExit) as failure:
+            self.transport.control('fail', dict(request, message=message + 'x'), 5)
+        self.assertEqual(2, failure.exception.code)
+        self.assertEqual([incident], self.status()['open_incidents'])
+
     def test_lost_result_acknowledgement_reads_the_original_accepted_result(self):
         result = health.ArchiveHealthRunner(self.limits, self.runtime, self.peer('lost-result-ack')).run('manual')
         self.assertEqual('accepted', result['result'])
@@ -141,6 +247,11 @@ class RunnerTests(unittest.TestCase):
         runner = health.ArchiveHealthRunner(self.limits, self.runtime, self.peer('uncertain-result'))
         result = runner.run('manual')
         self.assertEqual('uncertain', result['result'])
+        self.assertFalse(result['failure_confirmed'])
+        self.assertEqual('Result acceptance remains unconfirmed. SSH-Aktion result fehlgeschlagen (Exit 255).', result['message'])
+        self.assertIn(result['message'], (self.logs / 'run.log').read_text())
+        self.assertEqual(['status', 'export', 'result', 'status', 'result'],
+                         json.loads((self.root / 'peer-requests.json').read_text()))
         copied = self.data / result['attempt_id'] / 'archive.sqlite'
         self.assertTrue(copied.exists())
         self.assertTrue((copied.parent / 'result.json').exists())

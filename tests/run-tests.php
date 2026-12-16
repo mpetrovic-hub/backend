@@ -1434,6 +1434,39 @@ class Kiwi_Test_Operational_Event_Repository extends Kiwi_Operational_Event_Repo
         return $this->insert_event($event);
     }
 
+    public function has_legacy_failure_observed_between(
+        string $correlation_key,
+        string $reference_id,
+        string $reason_code,
+        DateTimeImmutable $start,
+        DateTimeImmutable $end
+    ): bool {
+        foreach ($this->rows as $row) {
+            $context = json_decode($row['context_json'] ?? '', true);
+            $order = (int) ($context['operation_order'] ?? 0);
+            if (($row['correlation_key'] ?? '') === $correlation_key && ($row['reference_id'] ?? '') === $reference_id
+                && in_array($row['lifecycle_action'] ?? '', ['raised', 'repeated'], true)
+                && preg_match('/^' . preg_quote($correlation_key, '/') . '_[a-f0-9]{64}$/D', $row['idempotency_key'] ?? '') === 1
+                && ($row['occurred_at'] ?? '') >= $start->format('Y-m-d H:i:s')
+                && ($row['occurred_at'] ?? '') < $end->format('Y-m-d H:i:s')
+                && ($context['reason_code'] ?? '') === $reason_code
+                && $order >= (int) $start->format('Uu') && $order < (int) $end->format('Uu')) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    public function find_by_idempotency_key(string $idempotency_key): ?array
+    {
+        foreach ($this->rows as $row) {
+            if (($row['idempotency_key'] ?? '') === $idempotency_key) {
+                return $row;
+            }
+        }
+        return null;
+    }
+
     public function find_latest_by_correlation_key(string $correlation_key): ?array
     {
         $matches = array_values(array_filter($this->rows, static function (array $row) use ($correlation_key): bool {
@@ -12796,6 +12829,7 @@ kiwi_run_test('Kiwi_Plugin registers the existing hook surface and asset handles
     $init_callbacks = $GLOBALS['kiwi_test_hooks']['init'] ?? [];
     kiwi_assert_same(
         [
+            'check_archive_freshness_completion',
             'handle_frontend_auth',
             'register_shortcodes',
             'register_rest_routes',

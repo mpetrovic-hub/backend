@@ -405,3 +405,33 @@ kiwi_run_test('Archive results keep actual retention writes and deletes protecte
         }
     } finally { $wpdb = $previous; }
 });
+
+kiwi_run_test('Archive freshness fallback keeps existing Pending and corruption protection unchanged', function (): void {
+    foreach (['pending', 'corruption'] as $protection) {
+        $f = kiwi_test_freshness_service('2026-03-01T05:00:00Z');
+        $service = $f['service'];
+        $service->freshness(true, true);
+        $id = str_repeat('c', 32);
+        if ($protection === 'pending') {
+            $started = $service->with_new_attempt($id, 'scheduled', basename($f['path']), filesize($f['path']));
+            kiwi_assert_same(0, $started['_exit_code'], 'A genuine Pending attempt starts before monitoring.');
+        } else {
+            $proof = kiwi_test_result_export($f, $id);
+            $proof['outcome'] = 'corruption';
+            kiwi_assert_same(0, $service->accept_result($proof)['_exit_code'], 'The accepted corruption fixture applies protection.');
+        }
+        $before = $service->status($id);
+        kiwi_assert_same(false, $before['target'][$protection === 'pending' ? 'pending' : 'protection']['allowed'],
+            'The fixture activates its specific archive protection.');
+
+        $f['clock']->now = new DateTimeImmutable('2026-03-09T06:00:00Z');
+        kiwi_assert_same(0, $service->check_freshness_completion()['_exit_code'], 'Existing protection does not prevent visibility.');
+        $after = $service->status($id);
+        kiwi_assert_same($before['state'], $after['state'], 'The fallback leaves the activation, completion and attempt pointers intact.');
+        kiwi_assert_same($before['attempt'], $after['attempt'], 'The exact attempt and finding are preserved.');
+        kiwi_assert_same($before['target'], $after['target'], 'Pending or corruption protection retains its actual state.');
+        kiwi_assert_same(2 + count($before['open_incidents']), count($after['open_incidents']),
+            'Daily and weekly alerts leave any existing critical incident visible.');
+        kiwi_assert_same(0, $f['probe']->scans, 'The monitor does not scan SQLite.');
+    }
+});
