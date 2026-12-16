@@ -100,6 +100,7 @@ final class Engagement_Test_Wpdb
     public $sms_sale_delay_us = 0;
     public $sms_sale_reads = 0;
     public $sms_history_reads = 0;
+    public $retention_run_audit_reads = 0;
     public $sms_sales_hook;
     public $last_failure_code = 0;
     public $fail_summary_reads = false;
@@ -141,6 +142,9 @@ final class Engagement_Test_Wpdb
     public function get_results(string $sql, $output = ARRAY_A): array
     {
         if ($this->queries !== null) { $this->queries[] = $sql; }
+        if (stripos($sql, $this->prefix . 'kiwi_retention_cleanup_runs') !== false) {
+            ++$this->retention_run_audit_reads;
+        }
         if (strpos($sql, 'FROM t72_kiwi_nth_flow_transactions WHERE sale_reference') !== false) {
             ++$this->sms_sale_reads;
             if ($this->sms_sales_hook !== null) { ($this->sms_sales_hook)($this->sms_sale_reads); }
@@ -1901,6 +1905,10 @@ try {
     }
     if (in_array('--sms-sale-booking', $argv, true)) {
         require __DIR__ . '/retention-sms-sale-booking-engine.php';
+        return;
+    }
+    if (in_array('--sms-late-sale', $argv, true)) {
+        require __DIR__ . '/retention-sms-late-sale-engine.php';
         return;
     }
     if (in_array('--sms-assignment-lookup', $argv, true)) {
