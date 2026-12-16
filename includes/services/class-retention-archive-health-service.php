@@ -97,13 +97,17 @@ class Kiwi_Retention_Archive_Health_Service
                     if (!$activate) { throw new RuntimeException('health_freshness_not_activated'); }
                     $activated_at = $now;
                 }
-                $berlin = new DateTimeZone('Europe/Berlin');
-                $anchor = new DateTimeImmutable($current['last_confirmed_attempt']['accepted_at'] ?? $activated_at);
-                $due_date = $anchor->setTimezone($berlin)->setTime(0, 0)->modify('+8 days')->format('Y-m-d');
-                $overdue = (new DateTimeImmutable($now))->setTimezone($berlin)->format('Y-m-d') >= $due_date;
+                $checked_at = new DateTimeImmutable($now);
+                $scheduled = $checked_at->setTime(5, 0);
+                if ($checked_at < $scheduled) {
+                    $scheduled = $scheduled->modify('-1 day');
+                }
+                $observation_key = $this->weekly_overdue_observation_key($current['last_confirmed_attempt'],
+                    $activated_at, $checked_at, $scheduled);
+                $overdue = $observation_key !== null;
                 if ($overdue) {
                     $incident_action = $this->controller->record_overdue($current['last_confirmed_attempt'], $now,
-                        sprintf('%.0F', microtime(true) * 1000000), $assert_owner, $write_guard);
+                        $observation_key, $scheduled, $assert_owner, $write_guard);
                     $assert_owner();
                     if ($incident_action === '') { throw new RuntimeException('health_availability_unconfirmed'); }
                 }
@@ -123,19 +127,22 @@ class Kiwi_Retention_Archive_Health_Service
             $now = ($this->clock)()->setTimezone(new DateTimeZone('UTC'));
             $scheduled = $now->setTime(5, 0);
             $due = $now >= $scheduled->modify('+1 hour');
-            $state = $this->health_store->read()['state'];
+            $view = $this->health_store->read();
+            $state = $view['state'];
             $action = 'none';
             if ($state['activated_at'] !== null) {
                 $latest = $this->operational_event_service->get_latest_event_for_correlation(self::FRESHNESS_CORRELATION, true);
                 $expected = $scheduled->format('Y-m-d\TH:i:s\Z');
                 $recovery_due = $this->freshness_completion_covers_incident($state, $latest);
-                $report_due = $due && ($latest['reference_id'] ?? '') < $expected
-                    && $this->freshness_completion_is_missing($state, $scheduled);
-                if ($recovery_due || $report_due) {
+                $missing = $due && $this->freshness_completion_is_missing($state, $scheduled);
+                $report_due = $missing && ($latest['reference_id'] ?? '') < $expected;
+                $weekly_key = $missing ? $this->weekly_overdue_observation_key($view['last_confirmed_attempt'],
+                    $state['activated_at'], $now, $scheduled) : null;
+                if ($recovery_due || $report_due || ($weekly_key !== null
+                    && !$this->controller->overdue_was_recorded($weekly_key, $view['last_confirmed_attempt'], $scheduled))) {
                     $action = $this->health_store->with_confirmed_state(
-                        function (array $view, Kiwi_Database_Lock_Guard $guard) use ($due, $scheduled): string {
-                            return $this->report_freshness_completion($view['state'], $scheduled, $due, $guard);
-                        }
+                        fn(array $view, Kiwi_Database_Lock_Guard $guard): string =>
+                            $this->report_freshness_completion($view, $scheduled, $due, $now, $guard)
                     );
                 }
             }
@@ -148,12 +155,30 @@ class Kiwi_Retention_Archive_Health_Service
         }
     }
 
+    private function weekly_overdue_observation_key(
+        ?array $last_confirmed_attempt,
+        string $activated_at,
+        DateTimeImmutable $now,
+        DateTimeImmutable $scheduled
+    ): ?string {
+        $berlin = new DateTimeZone('Europe/Berlin');
+        $anchor = new DateTimeImmutable($last_confirmed_attempt['accepted_at'] ?? $activated_at);
+        $due_date = $anchor->setTimezone($berlin)->setTime(0, 0)->modify('+8 days')->format('Y-m-d');
+        if ($now->setTimezone($berlin)->format('Y-m-d') < $due_date) {
+            return null;
+        }
+        return 'retention_archive_health_overdue_' . hash('sha256',
+            ($last_confirmed_attempt['attempt_id'] ?? $activated_at) . ':' . $scheduled->format('Y-m-d'));
+    }
+
     private function report_freshness_completion(
-        array $state,
+        array $view,
         DateTimeImmutable $scheduled,
         bool $due,
+        DateTimeImmutable $now,
         Kiwi_Database_Lock_Guard $guard
     ): string {
+        $state = $view['state'];
         $action = 'none';
         if ($state['last_freshness_completed_at'] !== null) {
             $action = $this->operational_event_service->record_recovery_action_if([
@@ -167,11 +192,21 @@ class Kiwi_Retention_Archive_Health_Service
                 'context' => ['last_freshness_completed_at' => $state['last_freshness_completed_at']],
             ], fn(?array $latest): bool => $this->freshness_completion_covers_incident($state, $latest), $guard);
         }
-        if ($action !== '' && $due && $this->freshness_completion_is_missing($state, $scheduled)) {
-            $failure = $this->record_missing_freshness_completion($state, $scheduled, $guard);
-            if ($failure !== 'none') { return $failure; }
+        if ($action === '' || !$due || !$this->freshness_completion_is_missing($state, $scheduled)) {
+            return $action;
         }
-        return $action;
+
+        $failure = $this->record_missing_freshness_completion($state, $scheduled, $guard);
+        if ($failure === '') {
+            return $failure;
+        }
+        $weekly_key = $this->weekly_overdue_observation_key($view['last_confirmed_attempt'],
+            $state['activated_at'], $now, $scheduled);
+        if ($weekly_key !== null && $this->controller->record_overdue($view['last_confirmed_attempt'],
+            $now->format('Y-m-d\TH:i:s.u\Z'), $weekly_key, $scheduled, null, $guard) === '') {
+            throw new RuntimeException('health_availability_unconfirmed');
+        }
+        return $failure === 'none' ? $action : $failure;
     }
 
     private function freshness_completion_covers_incident(array $state, ?array $latest): bool

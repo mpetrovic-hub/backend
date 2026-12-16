@@ -234,6 +234,56 @@ class Kiwi_Operational_Event_Repository
         return $result;
     }
 
+    public function find_by_idempotency_key(string $idempotency_key): ?array
+    {
+        global $wpdb;
+
+        $row = $wpdb->get_row($wpdb->prepare(
+            "SELECT * FROM {$this->get_table_name()} WHERE idempotency_key = %s LIMIT 1",
+            $idempotency_key
+        ), ARRAY_A);
+        if (trim((string) ($wpdb->last_error ?? '')) !== '') {
+            throw new RuntimeException('Operational event idempotency lookup failed.');
+        }
+        return is_array($row) ? $row : null;
+    }
+
+    public function has_legacy_failure_observed_between(
+        string $correlation_key,
+        string $reference_id,
+        string $reason_code,
+        DateTimeImmutable $start,
+        DateTimeImmutable $end
+    ): bool {
+        global $wpdb;
+
+        // Bound by the stored event time, then require that the original observation belongs to the same window.
+        $context = "IF(JSON_VALID(context_json), context_json, '{}')";
+        $operation_order = "JSON_UNQUOTE(JSON_EXTRACT($context, '$.operation_order'))";
+        $present = $wpdb->get_var($wpdb->prepare(
+            "SELECT id FROM {$this->get_table_name()}
+             WHERE correlation_key = %s AND reference_id = %s
+              AND lifecycle_action IN ('raised', 'repeated') AND idempotency_key REGEXP %s
+              AND occurred_at >= %s AND occurred_at < %s
+              AND JSON_UNQUOTE(JSON_EXTRACT($context, '$.reason_code')) = %s
+              AND $operation_order REGEXP '^[0-9]{1,20}$'
+              AND CAST($operation_order AS UNSIGNED) >= %d AND CAST($operation_order AS UNSIGNED) < %d
+             LIMIT 1",
+            $correlation_key,
+            $reference_id,
+            '^' . preg_quote($correlation_key) . '_[a-f0-9]{64}$',
+            $start->format('Y-m-d H:i:s'),
+            $end->format('Y-m-d H:i:s'),
+            $reason_code,
+            (int) $start->format('Uu'),
+            (int) $end->format('Uu')
+        ));
+        if (trim((string) ($wpdb->last_error ?? '')) !== '') {
+            throw new RuntimeException('Operational event time-window lookup failed.');
+        }
+        return (int) $present > 0;
+    }
+
     public function find_latest_by_correlation_key(string $correlation_key): ?array
     {
         global $wpdb;

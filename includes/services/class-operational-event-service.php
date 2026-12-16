@@ -59,6 +59,29 @@ class Kiwi_Operational_Event_Service
         }
     }
 
+    public function has_confirmed_failure(string $correlation_key, string $idempotency_key): bool
+    {
+        $row = $this->repository->find_by_idempotency_key($idempotency_key);
+        if ($row === null) {
+            return false;
+        }
+        if (($row['correlation_key'] ?? '') !== $correlation_key
+            || !in_array($row['lifecycle_action'] ?? '', ['raised', 'repeated'], true)) {
+            throw new RuntimeException('Operational event key has an unexpected lifecycle record.');
+        }
+        return true;
+    }
+
+    public function has_confirmed_legacy_failure(
+        string $correlation_key,
+        string $reference_id,
+        string $reason_code,
+        DateTimeImmutable $start,
+        DateTimeImmutable $end
+    ): bool {
+        return $this->repository->has_legacy_failure_observed_between($correlation_key, $reference_id, $reason_code, $start, $end);
+    }
+
     public function record_failure_action(array $event): string
     {
         return $this->record_failure_action_conditionally($event, null);

@@ -326,3 +326,39 @@ kiwi_run_test('Archive freshness reports a never started check on Berlin day eig
         kiwi_assert_same(true, $status['target']['protection']['allowed'], 'Overdue alone does not block retention.');
     }
 });
+
+kiwi_run_test('Archive freshness fallback reports a missing week once across the returning daily job', function (): void {
+    $f = kiwi_test_freshness_service('2026-03-21T23:15:00Z');
+    $service = $f['service'];
+    $service->freshness(true, true);
+    $prior = $service->status()['state'];
+    $weekly_key = 'retention_archive_health_availability';
+    $daily_key = 'retention_archive_freshness_availability';
+
+    $f['clock']->now = new DateTimeImmutable('2026-03-29T06:00:00Z');
+    $service->check_freshness_completion();
+    kiwi_assert_same([$daily_key], array_column($f['events']->rows, 'correlation_key'),
+        'On Berlin day seven the fallback reports only the missing daily completion.');
+
+    $f['clock']->now = new DateTimeImmutable('2026-03-30T06:00:00Z');
+    kiwi_assert_same(0, $service->check_freshness_completion()['_exit_code'], 'Both reports can be confirmed.');
+    $weekly = $f['events']->find_latest_by_correlation_key($weekly_key);
+    kiwi_assert_same('raised', $weekly['lifecycle_action'] ?? null, 'The same minute path reports the missing week on Berlin day eight.');
+    kiwi_assert_same($prior, $service->status()['state'], 'Neither alert writes a daily completion, attempt, or accepted archive result.');
+
+    $service->check_freshness_completion();
+    $service->fail_attempt(null, 'start', 'Synthetic, independently confirmed weekly transport error.');
+    $f['clock']->now = new DateTimeImmutable('2026-03-30T07:00:00Z');
+    $returned = $service->freshness();
+    kiwi_assert_same('overdue', $returned['result'], 'A later distinct weekly failure does not invalidate the earlier overdue report.');
+    kiwi_assert_same(0, $returned['_exit_code'], 'The overdue report already exists even after a later weekly failure.');
+
+    $service->check_freshness_completion();
+    $weekly = array_values(array_filter($f['events']->rows, static fn(array $row): bool => $row['correlation_key'] === $weekly_key));
+    kiwi_assert_same(2, count($weekly), 'There is one overdue row and one distinct technical failure.');
+    kiwi_assert_same('health_check_overdue', json_decode($weekly[0]['context_json'], true)['reason_code'], 'The original overdue row remains.');
+    kiwi_assert_same('health_run_failed', json_decode($weekly[1]['context_json'], true)['reason_code'], 'The technical failure remains the latest weekly incident.');
+    kiwi_assert_same('resolved', $f['events']->find_latest_by_correlation_key($daily_key)['lifecycle_action'],
+        'Returning daily execution resolves only the daily incident.');
+    kiwi_assert_same(0, $f['probe']->scans, 'Monitoring does not scan SQLite.');
+});
