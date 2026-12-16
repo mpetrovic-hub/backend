@@ -140,6 +140,39 @@ kiwi_run_test('Archive freshness monitor resolves only a covered daily incident 
         'A normally completed daily run produces no daily event.');
 });
 
+kiwi_run_test('Archive freshness monitor checks the latest elapsed deadline when WordPress returns the next morning', function (): void {
+    $f = kiwi_test_freshness_service('2026-03-20T05:00:00Z');
+    $service = $f['service'];
+    $key = 'retention_archive_freshness_availability';
+    $service->freshness(true, true);
+
+    $f['clock']->now = new DateTimeImmutable('2026-03-21T05:59:59Z');
+    $service->check_freshness_completion();
+    kiwi_assert_same([], $service->status()['open_incidents'],
+        'Yesterday is confirmed and the UTC grace period for today has not ended.');
+
+    // Both scheduled paths were absent during the rest of March 21.
+    $f['clock']->now = new DateTimeImmutable('2026-03-22T04:59:00Z');
+    kiwi_assert_same('raised', $service->check_freshness_completion()['incident_action'],
+        'The first available minute after an unobserved expired deadline reports the gap.');
+    $event = $f['events']->find_latest_by_correlation_key($key);
+    kiwi_assert_same('2026-03-21T05:00:00Z', $event['reference_id'],
+        'Before 06:00 UTC the expiry belongs to yesterday, and today is still pending.');
+    $service->check_freshness_completion();
+    kiwi_assert_same([$event], array_values($f['events']->rows), 'Repeated minutes retain the same elapsed deadline.');
+
+    $f['clock']->now = new DateTimeImmutable('2026-03-22T05:00:00Z');
+    $service->freshness();
+    $f['clock']->now = new DateTimeImmutable('2026-03-22T05:01:00Z');
+    kiwi_assert_same('resolved', $service->check_freshness_completion()['incident_action'],
+        'A newer stored completion covers the earlier gap.');
+    $f['clock']->now = new DateTimeImmutable('2026-03-22T06:00:00Z');
+    kiwi_assert_same('none', $service->check_freshness_completion()['incident_action'],
+        'The now-due execution has its own confirmed completion.');
+    kiwi_assert_same(['raised', 'resolved'], array_column($f['events']->rows, 'lifecycle_action'),
+        'The prior missed execution remains observable without alerting for today.');
+});
+
 kiwi_run_test('Archive freshness activates explicitly once and keeps daily execution separate from archive evidence', function (): void {
     $f = kiwi_test_freshness_service('2026-03-20T22:30:00Z');
     kiwi_assert_same(2, $f['service']->freshness()['_exit_code'], 'Unactivated monitoring must not silently start.');

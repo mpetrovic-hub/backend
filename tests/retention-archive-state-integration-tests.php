@@ -455,7 +455,7 @@ try {
         $prior = $daily->status()['state'];
         $clock->now = new DateTimeImmutable('2026-03-09T05:59:59Z');
         aht_assert($daily->check_freshness_completion()['_exit_code'] === 0 && $saved_events->get_recent() === [],
-            'the minute fallback waits until 06:00 UTC even on an overdue Berlin calendar day');
+            'with yesterday confirmed, the minute fallback waits for today until 06:00 UTC even on an overdue Berlin calendar day');
 
         $clock->now = new DateTimeImmutable('2026-03-09T06:00:00Z');
         $db->before = static function (string $sql): void {
@@ -490,6 +490,29 @@ try {
         $daily->check_freshness_completion();
         aht_assert($normal['result'] === 'overdue' && array_column($weekly_events(), 'lifecycle_action') === ['repeated', 'raised']
             && count($daily_events()) === 2, 'a working normal job still reports a distinct overdue day when no weekly SSH report arrived');
+
+        $reset(); $db->pdo->exec('DELETE FROM probe_kiwi_operational_events');
+        $clock->now = new DateTimeImmutable('2026-03-01T05:00:00Z');
+        $daily->freshness(true, true);
+        $prior = $daily->status()['state'];
+        $clock->now = new DateTimeImmutable('2026-03-09T04:59:00Z');
+        $returned_minute = $daily->check_freshness_completion();
+        $observed_week = $weekly_events();
+        $observed_day = $daily_events();
+        aht_assert($returned_minute['incident_action'] === 'raised'
+            && count($observed_week) === 1 && count($observed_day) === 1
+            && $observed_day[0]['reference_id'] === '2026-03-08T05:00:00Z'
+            && $daily->status()['state'] === $prior,
+            'the returning minute on Berlin day eight reports only the latest expired UTC slot without modifying health state');
+        $clock->now = new DateTimeImmutable('2026-03-09T04:59:30Z');
+        $returned_daily = $daily->freshness();
+        aht_assert($returned_daily['result'] === 'overdue' && $returned_daily['incident_action'] === 'none'
+            && $weekly_events() === $observed_week,
+            'the earlier UTC slot has the same weekly observation when the independent daily job returns before 05:00');
+        $clock->now = new DateTimeImmutable('2026-03-09T05:59:59Z');
+        $daily->check_freshness_completion();
+        aht_assert($weekly_events() === $observed_week && array_column($daily_events(), 'lifecycle_action') === ['resolved', 'raised'],
+            'before 06:00 the confirmed earlier slot resolves the incident without alerting for today');
 
         $reset(); $db->pdo->exec('DELETE FROM probe_kiwi_operational_events');
         $clock->now = new DateTimeImmutable('2026-03-21T23:15:00Z');

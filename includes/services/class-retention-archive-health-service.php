@@ -126,7 +126,9 @@ class Kiwi_Retention_Archive_Health_Service
         try {
             $now = ($this->clock)()->setTimezone(new DateTimeZone('UTC'));
             $scheduled = $now->setTime(5, 0);
-            $due = $now >= $scheduled->modify('+1 hour');
+            if ($now < $scheduled->modify('+1 hour')) {
+                $scheduled = $scheduled->modify('-1 day');
+            }
             $view = $this->health_store->read();
             $state = $view['state'];
             $action = 'none';
@@ -134,7 +136,7 @@ class Kiwi_Retention_Archive_Health_Service
                 $latest = $this->operational_event_service->get_latest_event_for_correlation(self::FRESHNESS_CORRELATION, true);
                 $expected = $scheduled->format('Y-m-d\TH:i:s\Z');
                 $recovery_due = $this->freshness_completion_covers_incident($state, $latest);
-                $missing = $due && $this->freshness_completion_is_missing($state, $scheduled);
+                $missing = $this->freshness_completion_is_missing($state, $scheduled);
                 $report_due = $missing && ($latest['reference_id'] ?? '') < $expected;
                 $weekly_key = $missing ? $this->weekly_overdue_observation_key($view['last_confirmed_attempt'],
                     $state['activated_at'], $now, $scheduled) : null;
@@ -142,7 +144,7 @@ class Kiwi_Retention_Archive_Health_Service
                     && !$this->controller->overdue_was_recorded($weekly_key, $view['last_confirmed_attempt'], $scheduled))) {
                     $action = $this->health_store->with_confirmed_state(
                         fn(array $view, Kiwi_Database_Lock_Guard $guard): string =>
-                            $this->report_freshness_completion($view, $scheduled, $due, $now, $guard)
+                            $this->report_freshness_completion($view, $scheduled, $now, $guard)
                     );
                 }
             }
@@ -174,7 +176,6 @@ class Kiwi_Retention_Archive_Health_Service
     private function report_freshness_completion(
         array $view,
         DateTimeImmutable $scheduled,
-        bool $due,
         DateTimeImmutable $now,
         Kiwi_Database_Lock_Guard $guard
     ): string {
@@ -192,7 +193,7 @@ class Kiwi_Retention_Archive_Health_Service
                 'context' => ['last_freshness_completed_at' => $state['last_freshness_completed_at']],
             ], fn(?array $latest): bool => $this->freshness_completion_covers_incident($state, $latest), $guard);
         }
-        if ($action === '' || !$due || !$this->freshness_completion_is_missing($state, $scheduled)) {
+        if ($action === '' || !$this->freshness_completion_is_missing($state, $scheduled)) {
             return $action;
         }
 
