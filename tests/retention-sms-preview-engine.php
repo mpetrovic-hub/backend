@@ -366,18 +366,17 @@ foreach (['same-former' => 2400, 'same-current' => 2401] as $version => $live_id
     $wpdb->insert($summary, $summary_row + ['allocation_version' => $version, 'assignments' => $version === 'same-former' ? 1 : 2]);
     if ($version === 'same-former') { copy($same, $same . '.former'); }
 }
-$lookup = new Kiwi_Sms_Body_Variant_Service($config, $originals);
 $current_run = $measure_statistics();
 et_check($read_group($current_run, 'same-former')['status'] === 'passed' && $read_group($current_run, 'same-current')['status'] === 'passed'
-    && $lookup->resolve_assignment_from_visible_token('same-current2398')['status'] === 'found',
+    && $assignments->resolve_assignment_from_visible_token('same-current2398')['status'] === 'found',
     'The later acknowledged payload for a reused ID supersedes its earlier batch in the same file');
 rename($same, $same . '.latest');
 rename($same . '.former', $same);
 try {
     $old_run = $measure_statistics();
     et_check($read_group($old_run, 'same-former')['status'] === 'passed' && $read_group($old_run, 'same-current')['status'] === 'incomplete'
-        && $lookup->resolve_assignment_from_visible_token('same-former2398')['status'] === 'read_error',
-        'Restoring the earlier same-file batch cannot revive its code or count its superseded ID in the former group');
+        && $assignments->resolve_assignment_from_visible_token('same-former2398')['status'] === 'read_error',
+        'The statistics assessment uses published deletion proof to detect a superseded copy restored in the same file');
 } finally {
     rename($same, $same . '.former');
     rename($same . '.latest', $same);
