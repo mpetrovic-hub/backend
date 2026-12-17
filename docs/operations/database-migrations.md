@@ -91,6 +91,65 @@ The generic runner never drops legacy columns, rebuilds active data through a te
 
 Never combine dependent-code activation and irreversible cleanup into one unverified step.
 
+## Landing KPI summary retirement (Issue #241)
+
+Artifact version `2026-12-17-1` is loaded separately through
+`tools/database/migrations/landing-kpi-summary-retirement.php`; its service is
+`class-landing-kpi-summary-retirement-service.php` in the same directory. It
+reuses the existing runner's `plugins_loaded` / before-`init` lifecycle. Neither
+file is loaded by the application, regular schema setup or a scheduled worker.
+
+First deploy and verify the compatible application from [Spec #239](https://github.com/mpetrovic-hub/backend/issues/239),
+including Landing, events, SMS variant CTA1, Sale attribution, Statistics and
+CSV in Production. Confirm the exact reviewed release, WordPress installation,
+database and actual table prefix. Read the general status and the separate
+read-only check from that installation:
+
+```bash
+wp --require=wp-content/plugins/backend/tools/database/kiwi-database.php kiwi database status
+wp --require=wp-content/plugins/backend/tools/database/migrations/landing-kpi-summary-retirement.php kiwi database migration landing-kpi-summary-retirement check
+```
+
+`check` requires the full canonical schema to be ready and refuses an active
+old KPI application. Its JSON identifies `artifact_version`, the actual
+prefixed `table`, `table_exists` and the complete `schema_status`. `state=pending`
+means the legacy base table has exactly the reviewed column names and remains
+unchanged; `state=removed` means it is absent. A view, unexpected columns,
+unreadable or malformed metadata, or unready schema is a non-zero stop.
+
+Only after the separate human approval in [checklist #242](https://github.com/mpetrovic-hub/backend/issues/242),
+covering this artifact/release and the confirmed Production database/table,
+run the irreversible operation:
+
+```bash
+wp --require=wp-content/plugins/backend/tools/database/migrations/landing-kpi-summary-retirement.php kiwi database migration landing-kpi-summary-retirement apply
+wp --require=wp-content/plugins/backend/tools/database/migrations/landing-kpi-summary-retirement.php kiwi database migration landing-kpi-summary-retirement check
+wp --require=wp-content/plugins/backend/tools/database/kiwi-database.php kiwi database status
+```
+
+`apply` obtains the same non-waiting advisory lock as the general runner,
+rechecks readiness, sets `SESSION lock_wait_timeout=0` on its dedicated CLI
+connection and drops only `<actual-prefix>kiwi_landing_kpi_summary`. It verifies
+lock ownership, table absence and the complete general schema afterwards. It
+does not change the schema version, transfer old totals, archive/export their
+rows or touch current Sessions, events, Sales or daily summaries. An already
+absent table with a ready schema is a successful `no_op=true`.
+
+Retain the commit, artifact version, exact target, approval, execution time,
+exit codes and JSON. Require `success=true`, `state=removed`, `table_exists=false`
+and a green general status; then perform the real-traffic function and
+Statistics/CSV checks from #242. Missing observations stay open.
+
+A lock/inspection/DDL/postcondition failure is non-zero. There is no automatic
+retry or fallback to a blocking operation. `drop_attempted=true` with
+`mutated=null` means the DDL acknowledgement could not prove the outcome;
+inspect `check` and general `status` before proposing another separately
+authorized attempt. Keep the compatible application active. The discarded
+totals have no tool-provided backup or rollback by design; do not recreate an
+empty table or restore a whole database automatically. Unexpected effects on
+other business data require a separate recovery proposal preserving legitimate
+writes made since any existing full-database backup.
+
 ## New installation
 
 Keep the site unavailable until the external bootstrap succeeds:
