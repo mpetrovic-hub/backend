@@ -101,6 +101,7 @@ kiwi_run_test('KPI retirement does not mistake malformed metadata for confirmed 
             $result = $service->check();
             kiwi_assert_same(false, $result['success'], 'Expected only a real no-row metadata result to prove absence.');
             kiwi_assert_same('unexpected_object_type', $result['error_code'], 'Expected malformed metadata to remain blocked.');
+            kiwi_assert_same(null, $result['table_exists'], 'Expected unknown metadata not to claim table existence or absence.');
         }
     } finally {
         $wpdb = $previous;

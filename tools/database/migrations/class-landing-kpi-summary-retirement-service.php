@@ -110,13 +110,15 @@ final class Kiwi_Landing_Kpi_Summary_Retirement_Service extends Kiwi_Database_De
         if ($wpdb->last_error !== '') {
             return $this->failure('table_inspection_failed');
         }
-        $this->table_exists = $type !== null;
-        if (!$this->table_exists) {
+        if ($type === null) {
+            $this->table_exists = false;
             return $this->result(true, 'removed');
         }
         if ($type !== 'BASE TABLE') {
+            $this->table_exists = is_string($type) && $type !== '' ? true : null;
             return $this->failure('unexpected_object_type');
         }
+        $this->table_exists = true;
 
         $wpdb->last_error = '';
         $rows = $wpdb->get_results($wpdb->prepare(
