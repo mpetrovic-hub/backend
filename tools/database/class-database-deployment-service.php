@@ -767,7 +767,6 @@ class Kiwi_Database_Deployment_Service
             ['name' => 'nth_flow_transactions', 'repository' => new Kiwi_Nth_Flow_Transaction_Repository(), 'objects' => ['kiwi_nth_flow_transactions']],
             ['name' => 'click_attributions', 'repository' => new Kiwi_Click_Attribution_Repository(), 'objects' => ['kiwi_click_attributions']],
             ['name' => 'sales', 'repository' => new Kiwi_Sales_Repository(), 'objects' => ['kiwi_sales']],
-            ['name' => 'landing_kpi_summary', 'repository' => new Kiwi_Landing_Kpi_Summary_Repository(), 'objects' => ['kiwi_landing_kpi_summary']],
             ['name' => 'landing_handoff_events', 'repository' => new Kiwi_Landing_Handoff_Event_Repository(), 'objects' => ['kiwi_landing_handoff_events']],
             ['name' => 'sms_body_variants', 'repository' => new Kiwi_Sms_Body_Variant_Repository(), 'objects' => ['kiwi_sms_body_variant_assignments', 'kiwi_sms_body_variant_summary']],
             ['name' => 'landing_session_engagements', 'repository' => new Kiwi_Landing_Session_Engagement_Repository(), 'objects' => [Kiwi_Database_Table_Names::LANDING_SESSION_ENGAGEMENTS]],

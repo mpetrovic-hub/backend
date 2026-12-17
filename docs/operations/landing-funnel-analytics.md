@@ -20,18 +20,17 @@
 
 ## Landing-page KPI tracking
 
-The landing-page system supports a generic KPI funnel for optimization analysis.
+Landing statistics use session, engagement, SMS handoff and confirmed-sale facts to build the daily funnel summary.
 
 Event model:
 
-- `clicks`: incremented in the central landing-page router when a landing page is rendered.
-- `cta1`, `cta2`, `cta3`: incremented through the KPI event endpoint into one summary row per landing page.
+- Landing sessions: captured by the central landing-page router when a landing page is rendered.
 - Landing engagement events: stored per landing/session for `page_loaded` and `cta_click`; `cta_click` can include `cta_step=cta1|cta2|cta3` for step-specific engagement columns.
 - SMS handoff events: stored separately for `sms:`/`smsto:` CTA diagnostics; supported events are `sms_handoff_attempted`, `sms_handoff_hidden`, `sms_handoff_returned`, and `sms_handoff_no_hide`.
 - SMS body variant events: assignment, CTA1, handoff, and conversion counters are aggregated by landing/service/variant/seed.
-- `conv`: incremented once on first confirmed conversion match in attribution resolver.
+- Confirmed conversions: retain their Sale attribution, including `attribution_metric_date` for the daily summary.
 
-Engagement, handoff, and SMS-body variant events do not mutate `wp_kiwi_landing_kpi_summary` unless explicitly listed above.
+The application no longer reads, writes or creates `wp_kiwi_landing_kpi_summary`. A pre-existing table and its totals remain unchanged until the separately approved external removal; no archive or transfer into the daily summary is performed. Application deployment and Production checks precede that removal; see [Database migrations](database-migrations.md#destructive-change) and [the post-deployment checklist](https://github.com/mpetrovic-hub/backend/issues/242).
 
 ### Per-landing selector mapping
 
@@ -55,13 +54,14 @@ Rules:
 ### REST endpoints
 
 - `POST /wp-json/kiwi-backend/v1/landing-kpi/event`
-  - increments CTA summary counters
   - records engagement events
   - accepts `cta_step=cta1|cta2|cta3` only for `cta_click` engagement storage
-  - records SMS handoff diagnostics without changing summary counters
-- `GET /wp-json/kiwi-backend/v1/landing-kpi/report`
-  - returns per-landing KPI rows with counts and rates
-  - supports optional `days` and `landing_key` filters; `days` is accepted for compatibility while summary output is all-time
+  - records SMS handoff diagnostics
+  - keeps the separate `step=cta1` message for SMS variant counting: a uniquely matching live assignment is marked once and its variant CTA1 counter increments once; identical repeats do not count again
+  - keeps `incremented=false` for the retired counter; `sms_body_variant_recorded` reports whether this request recorded a variant event
+  - reports `success=true` only when an engagement, handoff or SMS variant event was recorded; a step-only request with no recorded event reports `success=false`
+
+`GET /wp-json/kiwi-backend/v1/landing-kpi/report` is no longer registered. The protected Statistics UI and CSV below remain the reporting surface.
 
 ## Statistics UI and CSV
 

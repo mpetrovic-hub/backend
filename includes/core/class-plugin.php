@@ -202,7 +202,6 @@ class Kiwi_Plugin
         );
         $nth_rest_routes->register();
 
-        $landing_kpi_summary_repository = new Kiwi_Landing_Kpi_Summary_Repository();
         $landing_engagement_repository = new Kiwi_Landing_Session_Engagement_Repository(
             new Kiwi_Premium_Sms_Landing_Engagement_Soft_Flag_Service($config)
         );
@@ -213,13 +212,8 @@ class Kiwi_Plugin
         $device_normalizer = new Kiwi_Device_Context_Normalizer(
             new Kiwi_Device_Model_Brand_Map_Repository()
         );
-        $landing_kpi_service = new Kiwi_Landing_Kpi_Service(
-            $config,
-            $landing_kpi_summary_repository
-        );
         $landing_kpi_rest_routes = new Kiwi_Landing_Kpi_Rest_Routes(
             $config,
-            $landing_kpi_service,
             $landing_engagement_repository,
             $click_attribution_repository,
             $landing_handoff_event_repository,
@@ -677,10 +671,6 @@ class Kiwi_Plugin
             $config,
             $click_attribution_repository
         );
-        $landing_kpi_service = new Kiwi_Landing_Kpi_Service(
-            $config,
-            new Kiwi_Landing_Kpi_Summary_Repository()
-        );
         $sms_body_variant_repository = new Kiwi_Sms_Body_Variant_Repository();
         $sms_body_variant_service = new Kiwi_Sms_Body_Variant_Service(
             $config,
@@ -695,7 +685,6 @@ class Kiwi_Plugin
             $this->plugin_base_url,
             $tracking_capture_service,
             $primary_cta_resolver,
-            $landing_kpi_service,
             $device_normalizer,
             new Kiwi_Client_Ip_Resolver()
         );
@@ -900,10 +889,6 @@ TEXT;
             $sms_body_variant_repository
         );
         $affiliate_postback_dispatcher = new Kiwi_Affiliate_Postback_Dispatcher($config);
-        $landing_kpi_service = new Kiwi_Landing_Kpi_Service(
-            $config,
-            new Kiwi_Landing_Kpi_Summary_Repository()
-        );
         $landing_engagement_repository = new Kiwi_Landing_Session_Engagement_Repository(
             new Kiwi_Premium_Sms_Landing_Engagement_Soft_Flag_Service($config)
         );
@@ -929,7 +914,6 @@ TEXT;
         $conversion_attribution_resolver = new Kiwi_Conversion_Attribution_Resolver(
             $click_attribution_repository,
             $affiliate_postback_dispatcher,
-            $landing_kpi_service,
             $sales_repository,
             sales_snapshot_builder: $sales_snapshot_builder
         );
@@ -963,7 +947,6 @@ TEXT;
             'sms_body_variant_service' => $sms_body_variant_service,
             'landing_engagement_repository' => $landing_engagement_repository,
             'affiliate_postback_dispatcher' => $affiliate_postback_dispatcher,
-            'landing_kpi_service' => $landing_kpi_service,
             'conversion_attribution_resolver' => $conversion_attribution_resolver,
             'premium_sms_fraud_signal_repository' => $premium_sms_fraud_signal_repository,
             'premium_sms_mo_engagement_evaluator' => $premium_sms_mo_engagement_evaluator,
