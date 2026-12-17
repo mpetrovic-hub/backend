@@ -2,6 +2,10 @@
 
 Changes are listed by date (newest first). Only medium-impact or higher updates are included.
 
+2026-12-17:
+- [Landing statistics cleanup] Provide a versioned external check/apply artifact for the later separately approved legacy-table removal. Reuse the early WP-CLI lifecycle; gate on compatible application and full schema, stop on unavailable locks, and verify absence plus full schema without transferring or archiving the discarded totals. (#241)
+- [Landing statistics] Remove legacy per-landing KPI totals and the public KPI report from the application and regular schema setup. Keep session, CTA, SMS handoff, Sale attribution, daily Statistics and CSV paths, including exactly-once SMS variant CTA1 counting with truthful response fields. Existing legacy totals remain for the separately approved external removal and Production checks. (#239, #240)
+
 2026-12-08:
 - [SMS retention lifecycle] Preserve confirmed completion and timeout recovery when only the final growth observation fails; share the existing critical receipt-incident producer, persist receipt blocks and stop ordinary continuation until controlled recovery. Record verified-receipt audit status and both growth observations for preview/disabled starts, with guarded atomic disabled admission. Extend real-engine fault, WordPress and full-volume validation. Merge, deployment and operational acceptance remain separate. (#198)
 

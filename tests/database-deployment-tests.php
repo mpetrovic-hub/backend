@@ -799,7 +799,6 @@ kiwi_run_test('Kiwi database deployment contract covers every canonical reposito
         'kiwi_landing_funnel_daily_summary',
         'kiwi_landing_funnel_daily_tkzone_summary',
         'kiwi_landing_handoff_events',
-        'kiwi_landing_kpi_summary',
         'kiwi_landing_page_sessions',
         'kiwi_nth_events',
         'kiwi_nth_flow_transactions',

@@ -14,7 +14,6 @@ class Kiwi_Landing_Page_Router
     private $plugin_base_url;
     private $tracking_capture_service;
     private $primary_cta_resolver;
-    private $landing_kpi_service;
     private $device_context_normalizer;
     private $client_ip_resolver;
 
@@ -24,7 +23,6 @@ class Kiwi_Landing_Page_Router
         string $plugin_base_url,
         ?Kiwi_Tracking_Capture_Service $tracking_capture_service = null,
         ?Kiwi_Landing_Primary_Cta_Resolver $primary_cta_resolver = null,
-        ?Kiwi_Landing_Kpi_Service $landing_kpi_service = null,
         ?Kiwi_Device_Context_Normalizer $device_context_normalizer = null,
         ?Kiwi_Client_Ip_Resolver $client_ip_resolver = null
     ) {
@@ -33,7 +31,6 @@ class Kiwi_Landing_Page_Router
         $this->plugin_base_url = rtrim($plugin_base_url, '/\\') . '/';
         $this->tracking_capture_service = $tracking_capture_service;
         $this->primary_cta_resolver = $primary_cta_resolver;
-        $this->landing_kpi_service = $landing_kpi_service;
         $this->device_context_normalizer = $device_context_normalizer instanceof Kiwi_Device_Context_Normalizer
             ? $device_context_normalizer
             : new Kiwi_Device_Context_Normalizer();
@@ -141,7 +138,6 @@ class Kiwi_Landing_Page_Router
         }
 
         $landing_key = $match['landing_key'];
-        $this->maybe_record_kpi_click($landing_key, $landing_page);
 
         return $this->render_filesystem_landing_page($landing_page, $landing_key, $session_token);
     }
@@ -535,19 +531,6 @@ class Kiwi_Landing_Page_Router
                 $this->config->get_trusted_proxy_cidrs()
             )
         );
-    }
-
-    private function maybe_record_kpi_click(string $landing_key, array $landing_page): void
-    {
-        if (!$this->landing_kpi_service instanceof Kiwi_Landing_Kpi_Service) {
-            return;
-        }
-
-        $this->landing_kpi_service->increment_click($landing_key, [
-            'service_key' => (string) ($landing_page['service_key'] ?? ''),
-            'provider_key' => (string) ($landing_page['provider'] ?? ''),
-            'flow_key' => (string) ($landing_page['flow'] ?? ''),
-        ]);
     }
 
     private function replace_stylesheet_href(string $html, string $css_url): string

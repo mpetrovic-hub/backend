@@ -403,7 +403,6 @@ require_once __DIR__ . '/../includes/repositories/class-nth-event-repository.php
 require_once __DIR__ . '/../includes/repositories/class-nth-flow-transaction-repository.php';
 require_once __DIR__ . '/../includes/repositories/class-click-attribution-repository.php';
 require_once __DIR__ . '/../includes/repositories/class-sales-repository.php';
-require_once __DIR__ . '/../includes/repositories/class-landing-kpi-summary-repository.php';
 require_once __DIR__ . '/../includes/repositories/class-landing-handoff-event-repository.php';
 require_once __DIR__ . '/../includes/repositories/class-sms-body-variant-repository.php';
 require_once __DIR__ . '/../includes/services/class-landing-session-engagement-evaluator-interface.php';
@@ -434,7 +433,6 @@ require_once __DIR__ . '/../includes/services/class-premium-sms-completed-sale-c
 require_once __DIR__ . '/../includes/services/class-premium-sms-fraud-monitor-service.php';
 require_once __DIR__ . '/../includes/services/class-landing-primary-cta-adapter-interface.php';
 require_once __DIR__ . '/../includes/services/class-landing-primary-cta-resolver.php';
-require_once __DIR__ . '/../includes/services/class-landing-kpi-service.php';
 require_once __DIR__ . '/../includes/services/class-landing-page-gallery-service.php';
 require_once __DIR__ . '/../includes/services/class-landing-page-variant-agent.php';
 require_once __DIR__ . '/../includes/services/class-sms-body-variant-service.php';
@@ -5051,89 +5049,6 @@ class Kiwi_Test_Tracking_Capture_Service extends Kiwi_Tracking_Capture_Service
     }
 }
 
-class Kiwi_Test_Landing_Kpi_Summary_Repository extends Kiwi_Landing_Kpi_Summary_Repository
-{
-    public $rows = [];
-
-    public function create_table(): void
-    {
-    }
-
-    public function increment_counter(string $landing_key, string $counter, array $context = []): bool
-    {
-        $landing_key = trim($landing_key);
-        $counter = strtolower(trim($counter));
-
-        if ($landing_key === '' || !in_array($counter, ['clicks', 'cta1', 'cta2', 'cta3', 'conv'], true)) {
-            return false;
-        }
-
-        if (!isset($this->rows[$landing_key])) {
-            $this->rows[$landing_key] = [
-                'landing_key' => $landing_key,
-                'service_key' => (string) ($context['service_key'] ?? ''),
-                'provider_key' => (string) ($context['provider_key'] ?? ''),
-                'flow_key' => (string) ($context['flow_key'] ?? ''),
-                'clicks' => 0,
-                'cta1' => 0,
-                'cta1_cr' => 0.0,
-                'cta2' => 0,
-                'cta2_cr' => 0.0,
-                'cta3' => 0,
-                'cta3_cr' => 0.0,
-                'conv' => 0,
-                'conv_cr' => 0.0,
-            ];
-        }
-
-        $this->rows[$landing_key][$counter] = (int) ($this->rows[$landing_key][$counter] ?? 0) + 1;
-        $clicks = (int) ($this->rows[$landing_key]['clicks'] ?? 0);
-        $this->rows[$landing_key]['cta1_cr'] = $clicks > 0
-            ? round(((int) ($this->rows[$landing_key]['cta1'] ?? 0) / $clicks) * 100, 2)
-            : 0.0;
-        $this->rows[$landing_key]['cta2_cr'] = $clicks > 0
-            ? round(((int) ($this->rows[$landing_key]['cta2'] ?? 0) / $clicks) * 100, 2)
-            : 0.0;
-        $this->rows[$landing_key]['cta3_cr'] = $clicks > 0
-            ? round(((int) ($this->rows[$landing_key]['cta3'] ?? 0) / $clicks) * 100, 2)
-            : 0.0;
-        $this->rows[$landing_key]['conv_cr'] = $clicks > 0
-            ? round(((int) ($this->rows[$landing_key]['conv'] ?? 0) / $clicks) * 100, 2)
-            : 0.0;
-
-        return true;
-    }
-
-    public function get_rows(array $landing_keys = []): array
-    {
-        if (empty($landing_keys)) {
-            $rows = array_values($this->rows);
-            usort($rows, static function (array $left, array $right): int {
-                return strcmp((string) ($left['landing_key'] ?? ''), (string) ($right['landing_key'] ?? ''));
-            });
-
-            return $rows;
-        }
-
-        $allowed = array_flip(array_values(array_filter(array_map('strval', $landing_keys))));
-        $rows = [];
-
-        foreach ($this->rows as $landing_key => $row) {
-            if (!isset($allowed[$landing_key])) {
-                continue;
-            }
-
-            $rows[] = $row;
-        }
-
-        usort($rows, static function (array $left, array $right): int {
-            return strcmp((string) ($left['landing_key'] ?? ''), (string) ($right['landing_key'] ?? ''));
-        });
-
-        return $rows;
-    }
-}
-
 class Kiwi_Test_Affiliate_Postback_Dispatcher extends Kiwi_Affiliate_Postback_Dispatcher
 {
     public $calls = [];
@@ -6565,26 +6480,7 @@ kiwi_run_test('Kiwi_Conversion_Attribution_Resolver matches confirmed conversion
         'super-secret'
     );
     $dispatcher = new Kiwi_Test_Affiliate_Postback_Dispatcher($config);
-    $kpi_summary_repository = new Kiwi_Test_Landing_Kpi_Summary_Repository();
-    $kpi_service = new Kiwi_Landing_Kpi_Service(
-        new Kiwi_Test_Config(
-            100,
-            0,
-            0,
-            [],
-            [],
-            [],
-            [
-                'lp2-fr' => [
-                    'service_key' => 'nth_fr_one_off_jplay',
-                    'provider' => 'nth',
-                    'flow' => 'one-off',
-                ],
-            ]
-        ),
-        $kpi_summary_repository
-    );
-    $resolver = new Kiwi_Conversion_Attribution_Resolver($repository, $dispatcher, $kpi_service);
+    $resolver = new Kiwi_Conversion_Attribution_Resolver($repository, $dispatcher);
 
     $capture = $repository->upsert_capture([
         'tracking_token' => 'TOK1234567890123',
@@ -6640,7 +6536,6 @@ kiwi_run_test('Kiwi_Conversion_Attribution_Resolver matches confirmed conversion
     ]);
     kiwi_assert_same('postback_already_sent', $duplicate['reason'] ?? '', 'Expected duplicate confirmed callbacks to skip duplicate postback dispatch.');
     kiwi_assert_same(1, count($dispatcher->calls), 'Expected duplicate callbacks not to emit a second postback.');
-    kiwi_assert_same(1, (int) ($kpi_summary_repository->rows['lp2-fr']['conv'] ?? 0), 'Expected conversion KPI summary counter to increment exactly once across duplicate confirmed callbacks.');
 
     $not_confirmed = $resolver->handle_confirmed_conversion([
         'provider_key' => 'nth',
@@ -6714,30 +6609,10 @@ kiwi_run_test('Kiwi_Conversion_Attribution_Resolver preserves landing session wh
 kiwi_run_test('Kiwi_Conversion_Attribution_Resolver records landing conversions independently of the original SMS', function (): void {
     $repository = new Kiwi_Test_Click_Attribution_Repository();
     $dispatcher = new Kiwi_Test_Affiliate_Postback_Dispatcher(new Kiwi_Test_Attribution_Config());
-    $kpi_summary_repository = new Kiwi_Test_Landing_Kpi_Summary_Repository();
     $variant_repository = new Kiwi_Test_Sms_Body_Variant_Repository();
-    $kpi_service = new Kiwi_Landing_Kpi_Service(
-        new Kiwi_Test_Config(
-            100,
-            0,
-            0,
-            [],
-            [],
-            [],
-            [
-                'lp2-fr' => [
-                    'service_key' => 'nth_fr_one_off_jplay',
-                    'provider' => 'nth',
-                    'flow' => 'one-off',
-                ],
-            ]
-        ),
-        $kpi_summary_repository
-    );
     $resolver = new Kiwi_Conversion_Attribution_Resolver(
         $repository,
         $dispatcher,
-        $kpi_service,
         null,
         $variant_repository
     );
@@ -6781,7 +6656,6 @@ kiwi_run_test('Kiwi_Conversion_Attribution_Resolver records landing conversions 
     $variant_summary = $variant_repository->get_summary_rows()[0] ?? [];
 
     kiwi_assert_same(0, (int) ($variant_summary['conv'] ?? 0), 'A confirmed click alone cannot credit an original SMS variant.');
-    kiwi_assert_same(1, (int) ($kpi_summary_repository->rows['lp2-fr']['conv'] ?? 0), 'The general landing conversion remains recorded once.');
 });
 
 kiwi_run_test('Kiwi_Conversion_Attribution_Resolver appends custom_field1 from persisted sales operator_name', function (): void {
@@ -6802,7 +6676,6 @@ kiwi_run_test('Kiwi_Conversion_Attribution_Resolver appends custom_field1 from p
     $resolver = new Kiwi_Conversion_Attribution_Resolver(
         $repository,
         $dispatcher,
-        null,
         $sales_repository
     );
 
@@ -6855,7 +6728,6 @@ kiwi_run_test('Kiwi_Conversion_Attribution_Resolver persists pid from attributio
     $resolver = new Kiwi_Conversion_Attribution_Resolver(
         $repository,
         $dispatcher,
-        null,
         $sales_repository
     );
 
@@ -6914,7 +6786,6 @@ kiwi_run_test('Kiwi_Conversion_Attribution_Resolver leaves sales pid unchanged w
     $resolver = new Kiwi_Conversion_Attribution_Resolver(
         $repository,
         $dispatcher,
-        null,
         $sales_repository
     );
 
@@ -7035,7 +6906,6 @@ kiwi_run_test('Kiwi_Conversion_Attribution_Resolver persists sales attribution s
     $resolver = new Kiwi_Conversion_Attribution_Resolver(
         $repository,
         $dispatcher,
-        null,
         $sales_repository,
         null,
         $snapshot_builder
@@ -7548,7 +7418,7 @@ kiwi_run_test('Kiwi_Nth_Rest_Routes dispatches generic callbacks by payload comm
     kiwi_assert_same('rejected', $rejected_response->headers['X-Kiwi-Status'] ?? '', 'Expected unresolved callbacks to be acknowledged as rejected.');
 });
 
-kiwi_run_test('Kiwi_Landing_Kpi_Rest_Routes registers event and report endpoints', function (): void {
+kiwi_run_test('Kiwi_Landing_Kpi_Rest_Routes registers only the event endpoint', function (): void {
     $GLOBALS['kiwi_test_rest_routes'] = [];
     $config = new Kiwi_Test_Config(
         100,
@@ -7565,18 +7435,15 @@ kiwi_run_test('Kiwi_Landing_Kpi_Rest_Routes registers event and report endpoints
             ],
         ]
     );
-    $summary_repository = new Kiwi_Test_Landing_Kpi_Summary_Repository();
-    $service = new Kiwi_Landing_Kpi_Service($config, $summary_repository);
-    $routes = new Kiwi_Landing_Kpi_Rest_Routes($config, $service);
+    $routes = new Kiwi_Landing_Kpi_Rest_Routes($config);
 
     $routes->register_routes();
 
-    kiwi_assert_same(2, count($GLOBALS['kiwi_test_rest_routes']), 'Expected landing KPI routes to register event and report endpoints.');
+    kiwi_assert_same(1, count($GLOBALS['kiwi_test_rest_routes']), 'Expected the retired report route to be absent.');
     kiwi_assert_same('/landing-kpi/event', $GLOBALS['kiwi_test_rest_routes'][0]['route'] ?? '', 'Expected event endpoint route to match contract.');
-    kiwi_assert_same('/landing-kpi/report', $GLOBALS['kiwi_test_rest_routes'][1]['route'] ?? '', 'Expected report endpoint route to match contract.');
 });
 
-kiwi_run_test('Kiwi_Landing_Kpi_Rest_Routes increments configured CTA steps in summary storage', function (): void {
+kiwi_run_test('Kiwi_Landing_Kpi_Rest_Routes reports no count for steps without a recorded event', function (): void {
     $config = new Kiwi_Test_Config(
         100,
         0,
@@ -7592,9 +7459,7 @@ kiwi_run_test('Kiwi_Landing_Kpi_Rest_Routes increments configured CTA steps in s
             ],
         ]
     );
-    $summary_repository = new Kiwi_Test_Landing_Kpi_Summary_Repository();
-    $service = new Kiwi_Landing_Kpi_Service($config, $summary_repository);
-    $routes = new Kiwi_Landing_Kpi_Rest_Routes($config, $service);
+    $routes = new Kiwi_Landing_Kpi_Rest_Routes($config);
 
     $first = $routes->handle_event(new WP_REST_Request([], [
         'landing_key' => 'lp2-fr',
@@ -7611,10 +7476,15 @@ kiwi_run_test('Kiwi_Landing_Kpi_Rest_Routes increments configured CTA steps in s
         'step' => 'invalid_step',
     ]));
 
-    kiwi_assert_true(($first->data['success'] ?? false) === true, 'Expected valid KPI events to be accepted.');
-    kiwi_assert_true(($first->data['incremented'] ?? false) === true, 'Expected first KPI step event to increment summary counters.');
-    kiwi_assert_true(($duplicate->data['incremented'] ?? false) === true, 'Expected repeated KPI step events to increment aggregated counters.');
-    kiwi_assert_same(2, (int) ($summary_repository->rows['lp2-fr']['cta1'] ?? 0), 'Expected CTA1 counter to increment twice for repeated valid events.');
+    $cta2 = $routes->handle_event(new WP_REST_Request([], ['landing_key' => 'lp2-fr', 'step' => 'cta2']));
+    $cta3 = $routes->handle_event(new WP_REST_Request([], ['landing_key' => 'lp2-fr', 'step' => 'cta3']));
+
+    foreach ([$first, $duplicate, $cta2, $cta3] as $response) {
+        kiwi_assert_same(200, $response->status, 'Expected a supported step to keep its HTTP contract.');
+        kiwi_assert_same(false, $response->data['success'] ?? null, 'Expected no successful count when no event or matching SMS assignment was recorded.');
+        kiwi_assert_same(false, $response->data['incremented'] ?? null, 'Expected the retired counter response field to remain false.');
+        kiwi_assert_same(false, $response->data['sms_body_variant_recorded'] ?? null, 'Expected no SMS count without a matching assignment.');
+    }
     kiwi_assert_same(400, $invalid->status, 'Expected invalid KPI step values to be rejected.');
 });
 
@@ -7634,10 +7504,8 @@ kiwi_run_test('Kiwi_Landing_Kpi_Rest_Routes records landing engagement events wi
             ],
         ]
     );
-    $summary_repository = new Kiwi_Test_Landing_Kpi_Summary_Repository();
     $engagement_repository = new Kiwi_Test_Landing_Session_Engagement_Repository();
-    $service = new Kiwi_Landing_Kpi_Service($config, $summary_repository);
-    $routes = new Kiwi_Landing_Kpi_Rest_Routes($config, $service, $engagement_repository);
+    $routes = new Kiwi_Landing_Kpi_Rest_Routes($config, $engagement_repository);
 
     $page_loaded = $routes->handle_event(new WP_REST_Request([], [
         'landing_key' => 'lp2-fr',
@@ -7677,8 +7545,6 @@ kiwi_run_test('Kiwi_Landing_Kpi_Rest_Routes records landing engagement events wi
     kiwi_assert_same('aff-click-42', (string) ($row['click_id'] ?? ''), 'Expected landing engagement storage to persist clickid from KPI event payload.');
     kiwi_assert_same('PropellerAds', (string) ($row['tksource'] ?? ''), 'Expected landing engagement storage to persist tksource from KPI event payload.');
     kiwi_assert_same('10766952', (string) ($row['tkzone'] ?? ''), 'Expected landing engagement storage to persist tkzone from KPI event payload.');
-    kiwi_assert_same(0, (int) ($summary_repository->rows['lp2-fr']['cta1'] ?? 0), 'Expected engagement-only events not to mutate KPI CTA counters.');
-    kiwi_assert_same(0, (int) ($summary_repository->rows['lp2-fr']['cta2'] ?? 0), 'Expected cta_step engagement metadata not to double-increment KPI CTA2 counters.');
 });
 
 kiwi_run_test('Kiwi_Landing_Kpi_Rest_Routes enriches landing session device context on page load', function (): void {
@@ -7693,7 +7559,6 @@ kiwi_run_test('Kiwi_Landing_Kpi_Rest_Routes enriches landing session device cont
     $_SERVER['HTTP_USER_AGENT'] = 'Mozilla/5.0 (Linux; Android 16; SM-S921B) AppleWebKit/537.36 Chrome/147.0.0.0 Mobile Safari/537.36';
 
     try {
-        $summary_repository = new Kiwi_Test_Landing_Kpi_Summary_Repository();
         $engagement_repository = new Kiwi_Test_Landing_Session_Engagement_Repository();
         $landing_session_repository = new Kiwi_Test_Landing_Page_Session_Repository();
         $landing_session_repository->insert([
@@ -7702,10 +7567,8 @@ kiwi_run_test('Kiwi_Landing_Kpi_Rest_Routes enriches landing session device cont
             'session_token' => 'sess-device-enrich',
         ]);
         $config = new Kiwi_Test_Landing_Ua_Config('onload', $landing_pages);
-        $service = new Kiwi_Landing_Kpi_Service($config, $summary_repository);
         $routes = new Kiwi_Landing_Kpi_Rest_Routes(
             $config,
-            $service,
             $engagement_repository,
             null,
             null,
@@ -7763,7 +7626,6 @@ kiwi_run_test('Kiwi_Landing_Kpi_Rest_Routes enriches landing session device cont
     $_SERVER['HTTP_USER_AGENT'] = 'Mozilla/5.0 (Linux; Android 16; SM-S921B) AppleWebKit/537.36 Chrome/147.0.0.0 Mobile Safari/537.36';
 
     try {
-        $summary_repository = new Kiwi_Test_Landing_Kpi_Summary_Repository();
         $engagement_repository = new Kiwi_Test_Landing_Session_Engagement_Repository();
         $landing_session_repository = new Kiwi_Test_Landing_Page_Session_Repository();
         $landing_session_repository->insert([
@@ -7772,10 +7634,8 @@ kiwi_run_test('Kiwi_Landing_Kpi_Rest_Routes enriches landing session device cont
             'session_token' => 'sess-device-onclick',
         ]);
         $config = new Kiwi_Test_Landing_Ua_Config('onclick', $landing_pages);
-        $service = new Kiwi_Landing_Kpi_Service($config, $summary_repository);
         $routes = new Kiwi_Landing_Kpi_Rest_Routes(
             $config,
-            $service,
             $engagement_repository,
             null,
             null,
@@ -7835,13 +7695,10 @@ kiwi_run_test('Kiwi_Landing_Kpi_Rest_Routes gates UA context by landing tracking
     $_SERVER['HTTP_USER_AGENT'] = 'Mozilla/5.0 (Linux; Android 16; SM-S921B) AppleWebKit/537.36 Chrome/147.0.0.0 Mobile Safari/537.36';
 
     try {
-        $summary_repository = new Kiwi_Test_Landing_Kpi_Summary_Repository();
-        $service = new Kiwi_Landing_Kpi_Service(new Kiwi_Test_Landing_Ua_Config('disabled', $landing_pages), $summary_repository);
         $disabled_engagement_repository = new Kiwi_Test_Landing_Session_Engagement_Repository();
         $disabled_handoff_repository = new Kiwi_Test_Landing_Handoff_Event_Repository();
         $disabled_routes = new Kiwi_Landing_Kpi_Rest_Routes(
             new Kiwi_Test_Landing_Ua_Config('disabled', $landing_pages),
-            $service,
             $disabled_engagement_repository,
             null,
             $disabled_handoff_repository
@@ -7879,9 +7736,8 @@ kiwi_run_test('Kiwi_Landing_Kpi_Rest_Routes gates UA context by landing tracking
         kiwi_assert_same('', (string) ($disabled_handoff['user_agent'] ?? ''), 'Expected disabled mode not to persist handoff user agent.');
 
         $onclick_config = new Kiwi_Test_Landing_Ua_Config('onclick', $landing_pages);
-        $onclick_service = new Kiwi_Landing_Kpi_Service($onclick_config, new Kiwi_Test_Landing_Kpi_Summary_Repository());
         $onclick_repository = new Kiwi_Test_Landing_Session_Engagement_Repository();
-        $onclick_routes = new Kiwi_Landing_Kpi_Rest_Routes($onclick_config, $onclick_service, $onclick_repository);
+        $onclick_routes = new Kiwi_Landing_Kpi_Rest_Routes($onclick_config, $onclick_repository);
 
         $onclick_routes->handle_event(new WP_REST_Request([], [
             'landing_key' => 'lp2-fr',
@@ -7911,9 +7767,8 @@ kiwi_run_test('Kiwi_Landing_Kpi_Rest_Routes gates UA context by landing tracking
         kiwi_assert_contains('Android 16', (string) ($row_after_click['user_agent'] ?? ''), 'Expected allowed UA engagement persistence to store the request user agent.');
 
         $onload_config = new Kiwi_Test_Landing_Ua_Config('onload', $landing_pages);
-        $onload_service = new Kiwi_Landing_Kpi_Service($onload_config, new Kiwi_Test_Landing_Kpi_Summary_Repository());
         $onload_repository = new Kiwi_Test_Landing_Session_Engagement_Repository();
-        $onload_routes = new Kiwi_Landing_Kpi_Rest_Routes($onload_config, $onload_service, $onload_repository);
+        $onload_routes = new Kiwi_Landing_Kpi_Rest_Routes($onload_config, $onload_repository);
         $onload_routes->handle_event(new WP_REST_Request([], [
             'landing_key' => 'lp2-fr',
             'session_token' => 'sess-onload',
@@ -7952,7 +7807,6 @@ kiwi_run_test('Kiwi_Landing_Kpi_Rest_Routes resolves traffic source fields from 
             ],
         ]
     );
-    $summary_repository = new Kiwi_Test_Landing_Kpi_Summary_Repository();
     $engagement_repository = new Kiwi_Test_Landing_Session_Engagement_Repository();
     $click_repository = new Kiwi_Test_Click_Attribution_Repository();
     $click_repository->upsert_capture([
@@ -7967,8 +7821,7 @@ kiwi_run_test('Kiwi_Landing_Kpi_Rest_Routes resolves traffic source fields from 
         'tkzone' => '10766952',
         'expires_at' => '2026-04-03 12:00:00',
     ]);
-    $service = new Kiwi_Landing_Kpi_Service($config, $summary_repository);
-    $routes = new Kiwi_Landing_Kpi_Rest_Routes($config, $service, $engagement_repository, $click_repository);
+    $routes = new Kiwi_Landing_Kpi_Rest_Routes($config, $engagement_repository, $click_repository);
 
     $routes->handle_event(new WP_REST_Request([], [
         'landing_key' => 'lp2-fr',
@@ -8368,7 +8221,6 @@ kiwi_run_test('Kiwi_Landing_Kpi_Rest_Routes records SMS handoff events without c
             ],
         ]
     );
-    $summary_repository = new Kiwi_Test_Landing_Kpi_Summary_Repository();
     $handoff_repository = new Kiwi_Test_Landing_Handoff_Event_Repository();
     $landing_session_repository = new Kiwi_Test_Landing_Page_Session_Repository();
     $landing_session_repository->insert([
@@ -8376,10 +8228,8 @@ kiwi_run_test('Kiwi_Landing_Kpi_Rest_Routes records SMS handoff events without c
         'service_key' => 'nth_fr_one_off_jplay',
         'session_token' => 'sess-handoff-2',
     ]);
-    $service = new Kiwi_Landing_Kpi_Service($config, $summary_repository);
     $routes = new Kiwi_Landing_Kpi_Rest_Routes(
         $config,
-        $service,
         null,
         null,
         $handoff_repository,
@@ -8446,7 +8296,6 @@ kiwi_run_test('Kiwi_Landing_Kpi_Rest_Routes records SMS handoff events without c
     kiwi_assert_same('Android', (string) ($enriched_session['os'] ?? ''), 'Expected handoff UA context to enrich the landing-session OS.');
     kiwi_assert_same('15', (string) ($enriched_session['os_version'] ?? ''), 'Expected handoff UA context to enrich the landing-session OS version.');
     kiwi_assert_same('Chrome', (string) ($enriched_session['browser'] ?? ''), 'Expected handoff UA context to enrich the landing-session browser.');
-    kiwi_assert_same(0, (int) ($summary_repository->rows['lp2-fr']['cta1'] ?? 0), 'Expected handoff-only events not to mutate KPI CTA counters.');
     kiwi_assert_same(400, $invalid->status, 'Expected unknown handoff event types to be rejected.');
 
     unset($_SERVER['HTTP_USER_AGENT']);
@@ -8468,11 +8317,9 @@ kiwi_run_test('Kiwi_Landing_Kpi_Rest_Routes ignores UA Client Hints when disable
             ],
         ]
     );
-    $summary_repository = new Kiwi_Test_Landing_Kpi_Summary_Repository();
     $handoff_repository = new Kiwi_Test_Landing_Handoff_Event_Repository();
     $routes = new Kiwi_Landing_Kpi_Rest_Routes(
         $config,
-        new Kiwi_Landing_Kpi_Service($config, $summary_repository),
         null,
         null,
         $handoff_repository
@@ -8505,7 +8352,7 @@ kiwi_run_test('Kiwi_Landing_Kpi_Rest_Routes ignores UA Client Hints when disable
     kiwi_assert_same([], $handoff_repository->rows[1]['raw_context']['ua_client_hints'] ?? ['unexpected'], 'Expected raw UA Client Hints context to stay empty when disabled.');
 });
 
-kiwi_run_test('Kiwi_Landing_Kpi_Rest_Routes updates SMS body variant metrics alongside KPI events', function (): void {
+kiwi_run_test('Kiwi_Landing_Kpi_Rest_Routes counts SMS variant CTA1 once with truthful response fields', function (): void {
     $config = new Kiwi_Test_Config(
         100,
         0,
@@ -8521,7 +8368,6 @@ kiwi_run_test('Kiwi_Landing_Kpi_Rest_Routes updates SMS body variant metrics alo
             ],
         ]
     );
-    $summary_repository = new Kiwi_Test_Landing_Kpi_Summary_Repository();
     $handoff_repository = new Kiwi_Test_Landing_Handoff_Event_Repository();
     $variant_repository = new Kiwi_Test_Sms_Body_Variant_Repository();
     $variant_repository->insert_if_new([
@@ -8538,10 +8384,8 @@ kiwi_run_test('Kiwi_Landing_Kpi_Rest_Routes updates SMS body variant metrics alo
         'variant_key' => 'bare_id',
         'sms_body' => 'JPLAY variant_rest_123',
     ]);
-    $service = new Kiwi_Landing_Kpi_Service($config, $summary_repository);
     $routes = new Kiwi_Landing_Kpi_Rest_Routes(
         $config,
-        $service,
         null,
         null,
         $handoff_repository,
@@ -8573,85 +8417,13 @@ kiwi_run_test('Kiwi_Landing_Kpi_Rest_Routes updates SMS body variant metrics alo
     $variant_summary = $variant_repository->get_summary_rows()[0] ?? [];
 
     kiwi_assert_true(($cta_a->data['sms_body_variant_recorded'] ?? false), 'Expected first CTA1 event to mark variant CTA1.');
-    kiwi_assert_true(($cta_b->data['incremented'] ?? false), 'Expected global KPI CTA1 counter to keep incrementing on repeated CTA clicks.');
+    kiwi_assert_same(false, $cta_a->data['incremented'] ?? null, 'Expected the removed KPI counter to stay false on the first CTA1.');
+    kiwi_assert_same(false, $cta_b->data['incremented'] ?? null, 'Expected the removed KPI counter to stay false on a repeated CTA1.');
+    kiwi_assert_same(false, $cta_b->data['sms_body_variant_recorded'] ?? null, 'Expected a repeated CTA1 not to report another variant count.');
+    kiwi_assert_same(false, $cta_b->data['success'] ?? null, 'Expected a repeated step-only CTA1 not to claim a newly stored event.');
     kiwi_assert_true(($handoff->data['sms_body_variant_recorded'] ?? false), 'Expected handoff event to mark variant handoff metrics.');
-    kiwi_assert_same(2, (int) ($summary_repository->rows['lp2-fr']['cta1'] ?? 0), 'Expected global KPI CTA1 counter to remain unchanged in behavior.');
     kiwi_assert_same(1, (int) ($variant_summary['cta1'] ?? 0), 'Expected variant CTA1 metric to be idempotent per assignment.');
     kiwi_assert_same(1, (int) ($variant_summary['handoff_hidden'] ?? 0), 'Expected variant handoff hidden metric to increment.');
-});
-
-kiwi_run_test('Kiwi_Landing_Kpi_Service builds per-landing summary rows with percentage rates', function (): void {
-    $config = new Kiwi_Test_Config(
-        100,
-        0,
-        0,
-        [],
-        [],
-        [],
-        [
-            'lp2-fr' => [
-                'title' => 'LP2',
-                'service_key' => 'nth_fr_one_off_jplay',
-                'provider' => 'nth',
-                'flow' => 'nth-fr-one-off',
-            ],
-            'lp3-fr' => [
-                'title' => 'LP3',
-                'service_key' => 'nth_fr_one_off_jplay',
-                'provider' => 'nth',
-                'flow' => 'nth-fr-one-off',
-            ],
-        ]
-    );
-    $summary_repository = new Kiwi_Test_Landing_Kpi_Summary_Repository();
-    $service = new Kiwi_Landing_Kpi_Service($config, $summary_repository);
-
-    for ($i = 0; $i < 100; $i++) {
-        $service->increment_click('lp2-fr');
-    }
-    for ($i = 0; $i < 40; $i++) {
-        $service->increment_step('lp2-fr', 'cta1');
-    }
-    for ($i = 0; $i < 25; $i++) {
-        $service->increment_step('lp2-fr', 'cta2');
-    }
-    for ($i = 0; $i < 10; $i++) {
-        $service->increment_step('lp2-fr', 'cta3');
-    }
-    for ($i = 0; $i < 12; $i++) {
-        $service->increment_conversion('lp2-fr');
-    }
-    for ($i = 0; $i < 20; $i++) {
-        $service->increment_click('lp3-fr');
-    }
-    for ($i = 0; $i < 5; $i++) {
-        $service->increment_step('lp3-fr', 'cta1');
-    }
-    for ($i = 0; $i < 2; $i++) {
-        $service->increment_conversion('lp3-fr');
-    }
-
-    $report = $service->build_report(30);
-    $rows = $report['rows'] ?? [];
-    $lp2 = null;
-
-    foreach ($rows as $row) {
-        if (($row['landing_key'] ?? '') === 'lp2-fr') {
-            $lp2 = $row;
-            break;
-        }
-    }
-
-    kiwi_assert_true(is_array($lp2), 'Expected KPI report to include lp2-fr row.');
-    kiwi_assert_same(100, $lp2['clicks'] ?? 0, 'Expected click count to come from summary counter aggregate.');
-    kiwi_assert_same(40, $lp2['cta1'] ?? 0, 'Expected cta1 count to come from summary counter aggregate.');
-    kiwi_assert_same(25, $lp2['cta2'] ?? 0, 'Expected cta2 count to come from summary counter aggregate.');
-    kiwi_assert_same(10, $lp2['cta3'] ?? 0, 'Expected cta3 count to come from summary counter aggregate.');
-    kiwi_assert_same(12, $lp2['conv'] ?? 0, 'Expected conversion count to come from summary counter aggregate.');
-    kiwi_assert_same(40.0, $lp2['cta1_rate_pct'] ?? 0.0, 'Expected cta1 rate to be calculated against clicks.');
-    kiwi_assert_same(25.0, $lp2['cta2_rate_pct'] ?? 0.0, 'Expected cta2 rate to be calculated against clicks.');
-    kiwi_assert_same(10.0, $lp2['cta3_rate_pct'] ?? 0.0, 'Expected cta3 rate to be calculated against clicks.');
-    kiwi_assert_same(12.0, $lp2['conv_rate_pct'] ?? 0.0, 'Expected conversion rate to be calculated against clicks.');
 });
 
 kiwi_run_test('Kiwi_Landing_Page_Router accepts integration kpi_cta_steps using class assignment shorthand', function (): void {
@@ -18938,6 +18710,7 @@ kiwi_run_test('Kiwi_Config exposes bounded operational-event cleanup defaults', 
 });
 
 require_once __DIR__ . '/database-deployment-tests.php';
+require_once __DIR__ . '/landing-kpi-summary-retirement-tests.php';
 require_once __DIR__ . '/landing-session-engagements-migration-tests.php';
 require_once __DIR__ . '/retention-archive-attempt-tests.php';
 require_once __DIR__ . '/retention-archive-transport-tests.php';

@@ -1,8 +1,6 @@
 <?php
 
-require_once ABSPATH . 'includes/repositories/class-landing-kpi-summary-repository.php';
 require_once ABSPATH . 'includes/repositories/class-landing-handoff-event-repository.php';
-require_once ABSPATH . 'includes/services/class-landing-kpi-service.php';
 require_once ABSPATH . 'includes/services/class-device-context-normalizer.php';
 require_once ABSPATH . 'includes/http/class-landing-kpi-rest-routes.php';
 
@@ -18,11 +16,9 @@ $landingConfig = new class extends Kiwi_Config {
         return $key === 'lp185' ? ['service_key' => 'nth_fr_one_off', 'provider' => 'nth', 'flow' => 'one-off'] : null;
     }
 };
-$landing = new Kiwi_Landing_Kpi_Summary_Repository();
 $handoff = new Kiwi_Landing_Handoff_Event_Repository();
-$landing->create_table();
 $handoff->create_table();
-$routes = new Kiwi_Landing_Kpi_Rest_Routes($landingConfig, new Kiwi_Landing_Kpi_Service($landingConfig, $landing),
+$routes = new Kiwi_Landing_Kpi_Rest_Routes($landingConfig,
     null, null, $handoff, $variants);
 $send = static function (string $event, string $suffix) use ($routes): array {
     $params = ['landing_key' => 'lp185', 'session_token' => 'session185'];
@@ -42,10 +38,8 @@ $archive->archive_snapshot_batch($source, [$variants->find_assignment_by_id((int
 $wpdb->query('DELETE FROM ' . $source['source_table'] . ' WHERE id=' . (int) $new['id']);
 foreach ($eventsToCheck as $event) {
     $response = $send($event, 'archived');
-    et_check($response['success'] && !$response['sms_body_variant_recorded']
-        && (int) $variants->get_summary_rows()[0][$event] === 1, 'The independent REST event remains accepted after archival for ' . $event);
+    et_check($response['success'] === ($event !== 'cta1') && !$response['incremented'] && !$response['sms_body_variant_recorded']
+        && (int) $variants->get_summary_rows()[0][$event] === 1, 'After archival, only stored handoff events report success for ' . $event);
 }
-et_check((int) $wpdb->get_var('SELECT cta1 FROM t72_kiwi_landing_kpi_summary') === 3,
-    'The active clicks and the click after archival persist in the general landing KPI summary');
 et_check((int) $wpdb->get_var("SELECT COUNT(*) FROM t72_kiwi_landing_handoff_events WHERE handoff_id='handoff-archived'") === 4,
     'All four handoff events after archival persist in the general event table');

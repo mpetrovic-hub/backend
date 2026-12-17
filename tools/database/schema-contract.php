@@ -38,10 +38,6 @@ return [
         'columns' => ['id', 'created_at', 'landing_key', 'service_key', 'provider_key', 'flow_key', 'pid', 'click_id', 'tksource', 'tkzone', 'session_token', 'handoff_id', 'event_type', 'href_scheme', 'sms_recipient', 'sms_body_present', 'sms_body_has_transaction', 'elapsed_ms', 'visibility_state', 'ua_ch_supported', 'ua_ch_mobile', 'ua_ch_platform', 'ua_ch_platform_version', 'ua_ch_model', 'ua_ch_brands', 'ua_ch_full_version_list', 'user_agent', 'raw_context'],
         'indexes' => ['PRIMARY', 'landing_handoff_event', 'landing_key', 'service_key', 'provider_key', 'flow_key', 'pid', 'click_id', 'tksource', 'tkzone', 'handoff_id', 'event_type', 'created_at', 'created_landing_session_event'],
     ],
-    'kiwi_landing_kpi_summary' => [
-        'columns' => ['id', 'created_at', 'updated_at', 'landing_key', 'service_key', 'provider_key', 'flow_key', 'clicks', 'cta1', 'cta1_cr', 'cta2', 'cta2_cr', 'cta3', 'cta3_cr', 'conv', 'conv_cr'],
-        'indexes' => ['PRIMARY', 'landing_key', 'service_key', 'provider_key', 'flow_key', 'updated_at'],
-    ],
     'kiwi_landing_page_sessions' => [
         'columns' => ['id', 'created_at', 'landing_key', 'service_key', 'provider_key', 'flow_key', 'country', 'pid', 'tksource', 'tkzone', 'browser_language', 'device_brand', 'os', 'os_version', 'browser', 'request_host', 'request_path', 'session_token', 'click_to_sms_uri', 'referer', 'user_agent', 'remote_ip', 'client_ip_version', 'client_ip_prefix', 'query_params', 'raw_context'],
         'indexes' => ['PRIMARY', 'landing_key', 'service_key', 'provider_key', 'flow_key', 'country', 'pid', 'tksource', 'tkzone', 'browser_language', 'device_brand', 'os', 'os_version', 'browser', 'client_ip_version', 'client_ip_prefix', 'session_token', 'created_at', 'created_landing_session'],

@@ -173,7 +173,6 @@ final class Kiwi_Database_Command
             'Kiwi_Nth_Flow_Transaction_Repository',
             'Kiwi_Click_Attribution_Repository',
             'Kiwi_Sales_Repository',
-            'Kiwi_Landing_Kpi_Summary_Repository',
             'Kiwi_Landing_Handoff_Event_Repository',
             'Kiwi_Sms_Body_Variant_Repository',
             'Kiwi_Landing_Session_Engagement_Repository',
