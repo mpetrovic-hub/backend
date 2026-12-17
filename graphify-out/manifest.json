@@ -36,10 +36,10 @@
     "semantic_hash": "d100002679be54d0fc68ebb3f55b40d8"
   },
   "includes/core/class-plugin.php": {
-    "mtime": 1796123788.688588,
-    "seen": 1796124452.1345139,
-    "ast_hash": "860486ce9ef343354b61f38686f9a59d",
-    "semantic_hash": "860486ce9ef343354b61f38686f9a59d"
+    "mtime": 1797507058.4412012,
+    "seen": 1797508221.6158185,
+    "ast_hash": "2b2c790a05b8710be3740fba562952d4",
+    "semantic_hash": "2b2c790a05b8710be3740fba562952d4"
   },
   "includes/core/class-request-context.php": {
     "mtime": 1773322089.2030416,
@@ -276,16 +276,16 @@
     "semantic_hash": "43fe34c33f0a7b9c587346b7cccb9f7c"
   },
   "includes/repositories/class-retention-cleanup-run-repository.php": {
-    "mtime": 1796123788.7226472,
-    "seen": 1796124452.1345434,
-    "ast_hash": "01ca833ec4751273255830583fe67cd7",
-    "semantic_hash": "01ca833ec4751273255830583fe67cd7"
+    "mtime": 1797507058.4442008,
+    "seen": 1797508221.6158547,
+    "ast_hash": "9e6fe622eda81b7aa22ade1c86ed0181",
+    "semantic_hash": "9e6fe622eda81b7aa22ade1c86ed0181"
   },
   "includes/repositories/class-retention-table-growth-snapshot-repository.php": {
-    "mtime": 1796123788.7266424,
-    "seen": 1796124452.134544,
-    "ast_hash": "5db9fa88c6f7f895f81284f6e1e4abaf",
-    "semantic_hash": "5db9fa88c6f7f895f81284f6e1e4abaf"
+    "mtime": 1797507058.4452016,
+    "seen": 1797508221.6158555,
+    "ast_hash": "cfc3d4d3c06d2249974f220cdd606581",
+    "semantic_hash": "cfc3d4d3c06d2249974f220cdd606581"
   },
   "includes/repositories/class-sales-repository.php": {
     "mtime": 1796123788.7321546,
@@ -450,10 +450,10 @@
     "semantic_hash": "22acabb465fcdfab54f030d6f9d51051"
   },
   "includes/services/class-retention-cleanup-service.php": {
-    "mtime": 1796123788.7651987,
-    "seen": 1796124452.1345673,
-    "ast_hash": "7f9205ff1fb3810eaa0397d000dfbaae",
-    "semantic_hash": "7f9205ff1fb3810eaa0397d000dfbaae"
+    "mtime": 1797507058.4482007,
+    "seen": 1797508221.6158845,
+    "ast_hash": "8d430da835ffe7cbeb93cee0af615422",
+    "semantic_hash": "8d430da835ffe7cbeb93cee0af615422"
   },
   "includes/services/class-retention-coverage-gate.php": {
     "mtime": 1787652299.1440396,
@@ -486,10 +486,10 @@
     "semantic_hash": "90aa9958705bcdc120147653119363b0"
   },
   "includes/services/class-sms-body-variant-service.php": {
-    "mtime": 1796123788.8017585,
-    "seen": 1796124452.1345756,
-    "ast_hash": "9501653e52c04085da610c358be0a3d6",
-    "semantic_hash": "9501653e52c04085da610c358be0a3d6"
+    "mtime": 1797507058.455203,
+    "seen": 1797508221.6158946,
+    "ast_hash": "f9dbe09e44fe86b2738f546c528346f7",
+    "semantic_hash": "f9dbe09e44fe86b2738f546c528346f7"
   },
   "includes/services/class-tracking-capture-service.php": {
     "mtime": 1778620090.089991,
@@ -594,10 +594,10 @@
     "semantic_hash": "9563f551d7a1ed57b902f79b49eb436d"
   },
   "tests/run-tests.php": {
-    "mtime": 1796374928.0750315,
-    "seen": 1796376132.837549,
-    "ast_hash": "dfa663a33a43a0318d88999ad1e95144",
-    "semantic_hash": "dfa663a33a43a0318d88999ad1e95144"
+    "mtime": 1797507058.5042377,
+    "seen": 1797508221.6159616,
+    "ast_hash": "d3b67a8d5907c809a0ec5e6a21359afd",
+    "semantic_hash": "d3b67a8d5907c809a0ec5e6a21359afd"
   },
   ".github/ISSUE_TEMPLATE/codex-quick-task.md": {
     "mtime": 1784827482.470439,
@@ -612,20 +612,20 @@
     "semantic_hash": "d32b2c8e19639a8c97ff357365226156"
   },
   "AGENTS.md": {
-    "mtime": 1795276267.133322,
-    "seen": 1796124452.1346421,
+    "mtime": 1796842494.7382498,
+    "seen": 1797508221.6159847,
     "ast_hash": "3f947c2b69ad7a68bc55579c293b22aa",
     "semantic_hash": "3f947c2b69ad7a68bc55579c293b22aa"
   },
   "CHANGELOG.md": {
-    "mtime": 1796374927.9975193,
-    "seen": 1796376132.837592,
-    "ast_hash": "614d21381b2ac86d1ffe303755c2ba83",
-    "semantic_hash": "614d21381b2ac86d1ffe303755c2ba83"
+    "mtime": 1797507154.0884163,
+    "seen": 1797508221.6159866,
+    "ast_hash": "87277efa23f5493585e613b23964d9de",
+    "semantic_hash": "87277efa23f5493585e613b23964d9de"
   },
   "GLOSSARY.md": {
-    "mtime": 1795275531.5481062,
-    "seen": 1796124452.1346452,
+    "mtime": 1796842495.3572989,
+    "seen": 1797508221.615988,
     "ast_hash": "1017090d2979451c7b8b2f1f5ab42b1c",
     "semantic_hash": "1017090d2979451c7b8b2f1f5ab42b1c"
   },
@@ -636,10 +636,10 @@
     "semantic_hash": "3825da32cf2415119e54d2667a424759"
   },
   "TODO.md": {
-    "mtime": 1795445160.2011633,
-    "seen": 1796124452.134647,
-    "ast_hash": "41cead2909d28cd2901017a25a48fc01",
-    "semantic_hash": "41cead2909d28cd2901017a25a48fc01"
+    "mtime": 1797507154.1729674,
+    "seen": 1797508221.6159894,
+    "ast_hash": "4090963eb0d876c60687688374ad3989",
+    "semantic_hash": "4090963eb0d876c60687688374ad3989"
   },
   "docs/architecture/capability-matrix.md": {
     "mtime": 1787652299.1320386,
@@ -786,10 +786,10 @@
     "semantic_hash": "00ba104829e98c514d74c98ad4e91133"
   },
   "includes/repositories/class-operational-event-repository.php": {
-    "mtime": 1796123788.718639,
-    "seen": 1796124452.1345415,
-    "ast_hash": "6c839fb9673b8a26f370bbfb4143b9f2",
-    "semantic_hash": "6c839fb9673b8a26f370bbfb4143b9f2"
+    "mtime": 1797507058.4422023,
+    "seen": 1797508221.6158524,
+    "ast_hash": "f8118791c45cb03aa66b07582d2d593b",
+    "semantic_hash": "f8118791c45cb03aa66b07582d2d593b"
   },
   "includes/services/class-operational-event-cleanup-service.php": {
     "mtime": 1786025623.1847143,
@@ -798,10 +798,10 @@
     "semantic_hash": "cd69931b6a228bf2330d00d7b6f2cfc4"
   },
   "includes/services/class-operational-event-service.php": {
-    "mtime": 1795088992.103171,
-    "seen": 1796124452.1345572,
-    "ast_hash": "1805877e911ddf880a13c065e012dd62",
-    "semantic_hash": "1805877e911ddf880a13c065e012dd62"
+    "mtime": 1797507058.4452016,
+    "seen": 1797508221.6158726,
+    "ast_hash": "213c43e3f4bc63daa7a832be4c03ce98",
+    "semantic_hash": "213c43e3f4bc63daa7a832be4c03ce98"
   },
   "tests/database-deployment-tests.php": {
     "mtime": 1795088992.1101718,
@@ -888,16 +888,16 @@
     "semantic_hash": "b4395a6f5b530550222c09b8b382df74"
   },
   "docs/operations/INDEX.md": {
-    "mtime": 1796123788.6578567,
-    "seen": 1796124452.1346614,
-    "ast_hash": "6f5af11286c345e9e4aabf0ac74241f6",
-    "semantic_hash": "6f5af11286c345e9e4aabf0ac74241f6"
+    "mtime": 1797507058.4372003,
+    "seen": 1797508221.616008,
+    "ast_hash": "bb20d20ab9537f327dca70f72baace5c",
+    "semantic_hash": "bb20d20ab9537f327dca70f72baace5c"
   },
   "docs/operations/configuration-reference.md": {
-    "mtime": 1796123788.6688714,
-    "seen": 1796124452.134662,
-    "ast_hash": "2761b0adcf2d9464e35d627b94f5743d",
-    "semantic_hash": "2761b0adcf2d9464e35d627b94f5743d"
+    "mtime": 1797507058.4382007,
+    "seen": 1797508221.6160088,
+    "ast_hash": "60b06c5c074b497cbbce3a2738e77729",
+    "semantic_hash": "60b06c5c074b497cbbce3a2738e77729"
   },
   "docs/operations/database-migrations.md": {
     "mtime": 1790670102.8707268,
@@ -930,10 +930,10 @@
     "semantic_hash": "31af669f39e5268c56fa745114c8e8ff"
   },
   "docs/operations/retention-runbook.md": {
-    "mtime": 1796374928.0125237,
-    "seen": 1796376132.8376412,
-    "ast_hash": "8f478a9076b1d44a98b26b986ed446ed",
-    "semantic_hash": "8f478a9076b1d44a98b26b986ed446ed"
+    "mtime": 1797507058.4392009,
+    "seen": 1797508221.6160133,
+    "ast_hash": "b62aa15b8f368d360355d455f91f9846",
+    "semantic_hash": "b62aa15b8f368d360355d455f91f9846"
   },
   "includes/core/class-database-table-names.php": {
     "mtime": 1787652299.1360393,
@@ -966,16 +966,16 @@
     "semantic_hash": "12fc41c90f897f4dc6c32f75aecf3e8e"
   },
   "includes/services/class-retention-archive-health-controller.php": {
-    "mtime": 1795088992.1041713,
-    "seen": 1796124452.134562,
-    "ast_hash": "1d20d0668db7ad106e4ba99afd3c8e74",
-    "semantic_hash": "1d20d0668db7ad106e4ba99afd3c8e74"
+    "mtime": 1797507058.4462008,
+    "seen": 1797508221.6158783,
+    "ast_hash": "513a5977bb25f3b7b50c07d89c685868",
+    "semantic_hash": "513a5977bb25f3b7b50c07d89c685868"
   },
   "includes/services/class-retention-archive-health-service.php": {
-    "mtime": 1795088992.1051705,
-    "seen": 1796124452.1345637,
-    "ast_hash": "fab5b48e5ed1a15c81cf6bdcd095d8e5",
-    "semantic_hash": "fab5b48e5ed1a15c81cf6bdcd095d8e5"
+    "mtime": 1797507058.4472008,
+    "seen": 1797508221.61588,
+    "ast_hash": "9cd422d7efd38ad7912719cdf62e2489",
+    "semantic_hash": "9cd422d7efd38ad7912719cdf62e2489"
   },
   "includes/services/class-retention-archive-lock.php": {
     "mtime": 1786025623.187714,
@@ -1104,10 +1104,10 @@
     "semantic_hash": "9c023a4e3eebf3a21b865677a64fab3b"
   },
   "docs/architecture/retention-architecture.md": {
-    "mtime": 1796123788.653859,
-    "seen": 1796124452.1346524,
-    "ast_hash": "d558a1611ef8b75f1ffafb6152b313c3",
-    "semantic_hash": "d558a1611ef8b75f1ffafb6152b313c3"
+    "mtime": 1797507058.436201,
+    "seen": 1797508221.6159976,
+    "ast_hash": "aa314eda5213c93ec043bca0977ba703",
+    "semantic_hash": "aa314eda5213c93ec043bca0977ba703"
   },
   "tools/prototypes/retention-recovery/README.md": {
     "mtime": 1784969023.7770412,
@@ -1122,10 +1122,10 @@
     "semantic_hash": "aef01dbd07c803f782792c9711eeac47"
   },
   "includes/repositories/class-retention-archive-health-store.php": {
-    "mtime": 1795088992.102171,
-    "seen": 1796124452.134543,
-    "ast_hash": "712c57744cbfe10b3dede84fad4ce38a",
-    "semantic_hash": "712c57744cbfe10b3dede84fad4ce38a"
+    "mtime": 1797507058.443201,
+    "seen": 1797508221.615854,
+    "ast_hash": "eb073e8e9c45821412b732cf63f476ad",
+    "semantic_hash": "eb073e8e9c45821412b732cf63f476ad"
   },
   "includes/services/class-retention-archive-health-json.php": {
     "mtime": 1795088992.1041713,
@@ -1152,10 +1152,10 @@
     "semantic_hash": "68493ba3bae54e354649afea0efadd00"
   },
   "includes/services/class-retention-worker-support.php": {
-    "mtime": 1795088992.1081715,
-    "seen": 1796124452.1345742,
-    "ast_hash": "1ffb6bf0267aee5bdb85f3a4a3922abb",
-    "semantic_hash": "1ffb6bf0267aee5bdb85f3a4a3922abb"
+    "mtime": 1797507058.4542012,
+    "seen": 1797508221.6158924,
+    "ast_hash": "d9a066b6d9385174dda074664499ec0d",
+    "semantic_hash": "d9a066b6d9385174dda074664499ec0d"
   },
   "tests/archive-health-read-brake-contracts.py": {
     "mtime": 1791824887.6133685,
@@ -1182,10 +1182,10 @@
     "semantic_hash": "5d6d80fb5a66c3c1d5d0dc872eb9e540"
   },
   "tests/archive-health-vps-tests.py": {
-    "mtime": 1795088992.109171,
-    "seen": 1796124452.1345892,
-    "ast_hash": "8d9f5277085d038ad2c39217d52670ba",
-    "semantic_hash": "8d9f5277085d038ad2c39217d52670ba"
+    "mtime": 1797507058.4572022,
+    "seen": 1797508221.6159122,
+    "ast_hash": "195122ff9785f3487876114498036fcd",
+    "semantic_hash": "195122ff9785f3487876114498036fcd"
   },
   "tests/archive_health_brake_php.py": {
     "mtime": 1791824887.6243715,
@@ -1284,10 +1284,10 @@
     "semantic_hash": "f9adfb364019135b08a74f7194693589"
   },
   "tests/fixtures/retention-health-runner-peer.py": {
-    "mtime": 1795088992.1111703,
-    "seen": 1796124452.134607,
-    "ast_hash": "d6e11748c69096d51d5c622eddb56cb7",
-    "semantic_hash": "d6e11748c69096d51d5c622eddb56cb7"
+    "mtime": 1797507058.4582014,
+    "seen": 1797508221.6159303,
+    "ast_hash": "4eb24c56fdd99193496cb4fca66b5909",
+    "semantic_hash": "4eb24c56fdd99193496cb4fca66b5909"
   },
   "tests/fixtures/retention-health-state-wpdb.php": {
     "mtime": 1795088992.1111703,
@@ -1308,16 +1308,16 @@
     "semantic_hash": "43dcf69da987a9b9d7abe51bdc71f027"
   },
   "tests/retention-archive-freshness-tests.php": {
-    "mtime": 1795088992.11317,
-    "seen": 1796124452.1346102,
-    "ast_hash": "218b2f701a512c4cd30aa25a86dd13c6",
-    "semantic_hash": "218b2f701a512c4cd30aa25a86dd13c6"
+    "mtime": 1797507058.4602015,
+    "seen": 1797508221.615936,
+    "ast_hash": "9ba1ad75d0ed3dccf4221624d5571739",
+    "semantic_hash": "9ba1ad75d0ed3dccf4221624d5571739"
   },
   "tests/retention-archive-result-tests.php": {
-    "mtime": 1795088992.114172,
-    "seen": 1796124452.1346111,
-    "ast_hash": "e6c2c0a473da1235738ffa6d0879a06e",
-    "semantic_hash": "e6c2c0a473da1235738ffa6d0879a06e"
+    "mtime": 1797507058.4612014,
+    "seen": 1797508221.6159375,
+    "ast_hash": "5c6f7fc9c3162a3e61e54b103b34da18",
+    "semantic_hash": "5c6f7fc9c3162a3e61e54b103b34da18"
   },
   "tests/retention-archive-retirement-tests.php": {
     "mtime": 1795088992.1151712,
@@ -1326,10 +1326,10 @@
     "semantic_hash": "87fef3ec0fdd921836437f3032deac0d"
   },
   "tests/retention-archive-state-integration-tests.php": {
-    "mtime": 1795088992.1151712,
-    "seen": 1796124452.1346126,
-    "ast_hash": "e551d30a09e72991ccfb5cc7b4a2ea9b",
-    "semantic_hash": "e551d30a09e72991ccfb5cc7b4a2ea9b"
+    "mtime": 1797507058.4632027,
+    "seen": 1797508221.615939,
+    "ast_hash": "1f8b046a26e0425b221dd0651d0f6adb",
+    "semantic_hash": "1f8b046a26e0425b221dd0651d0f6adb"
   },
   "tests/retention-archive-transport-tests.php": {
     "mtime": 1795088992.1161718,
@@ -1338,10 +1338,10 @@
     "semantic_hash": "585549cb9e4b05262100d1e402b8da11"
   },
   "tests/retention-engagement-tests.php": {
-    "mtime": 1796123788.811289,
-    "seen": 1796124452.134614,
-    "ast_hash": "d80cefc1965fec2de9bfe1dc867bfc9c",
-    "semantic_hash": "d80cefc1965fec2de9bfe1dc867bfc9c"
+    "mtime": 1797507058.4662025,
+    "seen": 1797508221.6159403,
+    "ast_hash": "e7b68b73f8fec52fffb1ecc7945e2cf2",
+    "semantic_hash": "e7b68b73f8fec52fffb1ecc7945e2cf2"
   },
   "tools/database/archive-health-read-brake/build-compat.sh": {
     "mtime": 1791824887.8324127,
@@ -1380,10 +1380,10 @@
     "semantic_hash": "1237e3fae89b8f7456e5d77bb54bd623"
   },
   "tools/database/archive-health-vps/kiwi_retention_archive_health.py": {
-    "mtime": 1795088992.1261766,
-    "seen": 1796124452.1346285,
-    "ast_hash": "b73a4c3678fad8edf428d2caef39c7f7",
-    "semantic_hash": "b73a4c3678fad8edf428d2caef39c7f7"
+    "mtime": 1797507058.5082457,
+    "seen": 1797508221.615967,
+    "ast_hash": "7d77985f427b51fce6dd9dda47ca2fde",
+    "semantic_hash": "7d77985f427b51fce6dd9dda47ca2fde"
   },
   "tools/database/archive-health-vps/render_resources.py": {
     "mtime": 1795088992.1261766,
@@ -1421,12 +1421,6 @@
     "ast_hash": "305ba327f4ba9ce1681ad642862564ff",
     "semantic_hash": "305ba327f4ba9ce1681ad642862564ff"
   },
-  "Issue-72-Planung.md": {
-    "mtime": 1795089005.4313734,
-    "seen": 1796124452.1346457,
-    "ast_hash": "5d69243017bfb3bb2b7643f1362e75ef",
-    "semantic_hash": "5d69243017bfb3bb2b7643f1362e75ef"
-  },
   "Tiny-Worlds-Issue-1-tracking-with-Odin.md": {
     "mtime": 1795089005.4313734,
     "seen": 1796124452.1346476,
@@ -1440,10 +1434,10 @@
     "semantic_hash": "6384b93b49cfc7b62f0be4cd3ea496c8"
   },
   "docs/agents/issue-tracker.md": {
-    "mtime": 1795089005.432373,
-    "seen": 1796124452.134649,
-    "ast_hash": "741c5e56681b28926377e9445a270868",
-    "semantic_hash": "741c5e56681b28926377e9445a270868"
+    "mtime": 1797507059.406657,
+    "seen": 1797508221.6159925,
+    "ast_hash": "618d5df9e36fb3bd5462216c5f94e05f",
+    "semantic_hash": "618d5df9e36fb3bd5462216c5f94e05f"
   },
   "tests/evidence/archive-health-read-brake-138/README.md": {
     "mtime": 1791824887.6293728,
@@ -1458,10 +1452,10 @@
     "semantic_hash": "9ffeb12b4f352c6da84d237407ba7e8f"
   },
   "includes/core/class-mysql-text-comparison.php": {
-    "mtime": 1796123788.6840796,
-    "seen": 1796124452.134513,
-    "ast_hash": "40b51ff3a54675a07f226d8b48f451aa",
-    "semantic_hash": "40b51ff3a54675a07f226d8b48f451aa"
+    "mtime": 1797507058.4402018,
+    "seen": 1797508221.615817,
+    "ast_hash": "95f47bf05cc6fccbe2d76d805b69a126",
+    "semantic_hash": "95f47bf05cc6fccbe2d76d805b69a126"
   },
   "includes/providers/nth/class-nth-sms-sale-evidence.php": {
     "mtime": 1796123788.6965947,
@@ -1470,28 +1464,22 @@
     "semantic_hash": "f8b52bb66b281edc1f46a6494ca424ef"
   },
   "includes/services/class-retention-sms-archive-batches.php": {
-    "mtime": 1796123788.7651987,
-    "seen": 1796124452.1345694,
-    "ast_hash": "dc385e304d9eb9c44f524bd3d2b58192",
-    "semantic_hash": "dc385e304d9eb9c44f524bd3d2b58192"
+    "mtime": 1797507058.4492016,
+    "seen": 1797508221.6158874,
+    "ast_hash": "e436c36d9ada3ca803bbeeb680572cef",
+    "semantic_hash": "e436c36d9ada3ca803bbeeb680572cef"
   },
   "includes/services/class-retention-sms-deletion-evidence.php": {
-    "mtime": 1796123788.770709,
-    "seen": 1796124452.1345701,
-    "ast_hash": "14d23e0d97b1bcc5e172338c09b7ebd3",
-    "semantic_hash": "14d23e0d97b1bcc5e172338c09b7ebd3"
-  },
-  "includes/services/class-retention-sms-group-incidents.php": {
-    "mtime": 1796123788.774713,
-    "seen": 1796124452.134571,
-    "ast_hash": "e45943fb0e74b8bc78b0380d05a64180",
-    "semantic_hash": "e45943fb0e74b8bc78b0380d05a64180"
+    "mtime": 1797507058.4502025,
+    "seen": 1797508221.615888,
+    "ast_hash": "455becede51682062d014f36a0582491",
+    "semantic_hash": "455becede51682062d014f36a0582491"
   },
   "includes/services/class-retention-sms-statistics.php": {
-    "mtime": 1796123788.7787144,
-    "seen": 1796124452.1345716,
-    "ast_hash": "df737a764739e5e27627ac7628404743",
-    "semantic_hash": "df737a764739e5e27627ac7628404743"
+    "mtime": 1797507058.452201,
+    "seen": 1797508221.615889,
+    "ast_hash": "1545d75e7e714e0f93a6f0c84470fee6",
+    "semantic_hash": "1545d75e7e714e0f93a6f0c84470fee6"
   },
   "includes/services/class-retention-sms-worker-support.php": {
     "mtime": 1796123788.7837393,
@@ -1500,10 +1488,10 @@
     "semantic_hash": "1a8feeb7f71e2a129233c36566b6f336"
   },
   "includes/services/class-retention-sms-worker.php": {
-    "mtime": 1796123788.7847397,
-    "seen": 1796124452.1345723,
-    "ast_hash": "1680ae7a70064abcf1b4100edeb11dcb",
-    "semantic_hash": "1680ae7a70064abcf1b4100edeb11dcb"
+    "mtime": 1797507058.4532022,
+    "seen": 1797508221.6158907,
+    "ast_hash": "23a35dacaf42648834c14f55b27b78b4",
+    "semantic_hash": "23a35dacaf42648834c14f55b27b78b4"
   },
   "includes/services/interface-sms-confirmed-sale-history.php": {
     "mtime": 1796123788.8067584,
@@ -1512,16 +1500,16 @@
     "semantic_hash": "71e0ad5bcda0753e52342b2baa93eb1d"
   },
   "tests/retention-sms-archive-batches-engine.php": {
-    "mtime": 1796123788.8208065,
-    "seen": 1796124452.1346147,
-    "ast_hash": "26ba048c79b721e28bb73f9fc75abdf9",
-    "semantic_hash": "26ba048c79b721e28bb73f9fc75abdf9"
+    "mtime": 1797507058.469208,
+    "seen": 1797508221.6159408,
+    "ast_hash": "b4ee5a777f7224ee1cfc6ccc4f386ab9",
+    "semantic_hash": "b4ee5a777f7224ee1cfc6ccc4f386ab9"
   },
   "tests/retention-sms-assignment-lookup-engine.php": {
-    "mtime": 1796123788.8258028,
-    "seen": 1796124452.1346152,
-    "ast_hash": "364ecb7169ec0e10a345585d422504df",
-    "semantic_hash": "364ecb7169ec0e10a345585d422504df"
+    "mtime": 1797507058.4702077,
+    "seen": 1797508221.615942,
+    "ast_hash": "beb8087f8e7c74a472ea0aaa6b00913e",
+    "semantic_hash": "beb8087f8e7c74a472ea0aaa6b00913e"
   },
   "tests/retention-sms-code-collation-engine.php": {
     "mtime": 1796123788.82931,
@@ -1536,28 +1524,16 @@
     "semantic_hash": "b77149375ffdd0042010ffe4f8c0120b"
   },
   "tests/retention-sms-deletion-evidence-engine.php": {
-    "mtime": 1796123788.839825,
-    "seen": 1796124452.1346169,
-    "ast_hash": "e77273731fd0660614f5ee6756feb0ce",
-    "semantic_hash": "e77273731fd0660614f5ee6756feb0ce"
+    "mtime": 1797507058.4752078,
+    "seen": 1797508221.615945,
+    "ast_hash": "b923fe8a43d6674d5afc6a252e02b206",
+    "semantic_hash": "b923fe8a43d6674d5afc6a252e02b206"
   },
   "tests/retention-sms-group-collation-engine.php": {
-    "mtime": 1796123788.8438275,
-    "seen": 1796124452.1346173,
-    "ast_hash": "b2139d328ae259d942b2f19ce68c0fee",
-    "semantic_hash": "b2139d328ae259d942b2f19ce68c0fee"
-  },
-  "tests/retention-sms-group-incidents-engine.php": {
-    "mtime": 1796123788.849342,
-    "seen": 1796124452.134618,
-    "ast_hash": "c023e10a96384d4ee78aabfa00fcc68c",
-    "semantic_hash": "c023e10a96384d4ee78aabfa00fcc68c"
-  },
-  "tests/retention-sms-inventory-engine.php": {
-    "mtime": 1796123788.853345,
-    "seen": 1796124452.1346185,
-    "ast_hash": "38f48d11ee9b1ddada9a5b26264100f9",
-    "semantic_hash": "38f48d11ee9b1ddada9a5b26264100f9"
+    "mtime": 1797507058.4772072,
+    "seen": 1797508221.615946,
+    "ast_hash": "2a347648e193c204d4be5eaaa71ee400",
+    "semantic_hash": "2a347648e193c204d4be5eaaa71ee400"
   },
   "tests/retention-sms-landing-events-engine.php": {
     "mtime": 1796123788.857345,
@@ -1566,34 +1542,28 @@
     "semantic_hash": "f4416412e4d16824364ea40bebdda765"
   },
   "tests/retention-sms-live-engine.php": {
-    "mtime": 1796123788.8618553,
-    "seen": 1796124452.1346195,
-    "ast_hash": "c8b435f22739633735b52facdd04ebcc",
-    "semantic_hash": "c8b435f22739633735b52facdd04ebcc"
-  },
-  "tests/retention-sms-live-group-identity-engine.php": {
-    "mtime": 1796123788.8678563,
-    "seen": 1796124452.13462,
-    "ast_hash": "e33aff3988e37a097d74231b7d01ccad",
-    "semantic_hash": "e33aff3988e37a097d74231b7d01ccad"
+    "mtime": 1797507058.481715,
+    "seen": 1797508221.6159484,
+    "ast_hash": "9bfa2f9c317b9f444d7b5581294d35ee",
+    "semantic_hash": "9bfa2f9c317b9f444d7b5581294d35ee"
   },
   "tests/retention-sms-preview-engine.php": {
-    "mtime": 1796123788.8730357,
-    "seen": 1796124452.1346204,
-    "ast_hash": "7f8c795e4529e202ec960c42d0fb8d71",
-    "semantic_hash": "7f8c795e4529e202ec960c42d0fb8d71"
+    "mtime": 1797507058.4847226,
+    "seen": 1797508221.6159499,
+    "ast_hash": "86e06eadda76c7df92c92184284dfc90",
+    "semantic_hash": "86e06eadda76c7df92c92184284dfc90"
   },
   "tests/retention-sms-publication-engine.php": {
-    "mtime": 1796123788.8770347,
-    "seen": 1796124452.1346211,
-    "ast_hash": "a6d558ac9d5b5af2175b772f5955a4f9",
-    "semantic_hash": "a6d558ac9d5b5af2175b772f5955a4f9"
+    "mtime": 1797507058.4857223,
+    "seen": 1797508221.6159508,
+    "ast_hash": "b04d5a6654f91d0911054c769f315ce8",
+    "semantic_hash": "b04d5a6654f91d0911054c769f315ce8"
   },
   "tests/retention-sms-publication-guards.php": {
-    "mtime": 1796123788.881546,
-    "seen": 1796124452.1346216,
-    "ast_hash": "f04f026ee35acf05f0221fa7cfea5ae2",
-    "semantic_hash": "f04f026ee35acf05f0221fa7cfea5ae2"
+    "mtime": 1797507058.487728,
+    "seen": 1797508221.6159515,
+    "ast_hash": "14646fef0c17dce11931861b9a656fc8",
+    "semantic_hash": "14646fef0c17dce11931861b9a656fc8"
   },
   "tests/retention-sms-publication-peer.php": {
     "mtime": 1796123788.8855426,
@@ -1602,10 +1572,10 @@
     "semantic_hash": "3a90ffd9e87fc4edca648435caa6de1f"
   },
   "tests/retention-sms-sale-booking-engine.php": {
-    "mtime": 1796123788.8900483,
-    "seen": 1796124452.1346228,
-    "ast_hash": "c10ba258be18bfd15da6c49c31203ed3",
-    "semantic_hash": "c10ba258be18bfd15da6c49c31203ed3"
+    "mtime": 1797507058.489728,
+    "seen": 1797508221.6159537,
+    "ast_hash": "35127c6b447f4feea85479a995188286",
+    "semantic_hash": "35127c6b447f4feea85479a995188286"
   },
   "tests/retention-sms-sale-concurrency-engine.php": {
     "mtime": 1796123788.8940482,
@@ -1614,10 +1584,10 @@
     "semantic_hash": "f21349c418e50e3ddf410fa5c009d983"
   },
   "tests/sms-assignment-lookup-tests.php": {
-    "mtime": 1796123788.9055598,
-    "seen": 1796124452.1346245,
-    "ast_hash": "944a04d731a71dfd5a8c4a1d4ba23a9d",
-    "semantic_hash": "944a04d731a71dfd5a8c4a1d4ba23a9d"
+    "mtime": 1797507058.5052383,
+    "seen": 1797508221.615962,
+    "ast_hash": "5e16119b49a844b36d3196703ca64822",
+    "semantic_hash": "5e16119b49a844b36d3196703ca64822"
   },
   "tools/database/class-retention-sms-archive-publication-service.php": {
     "mtime": 1796123788.908559,
@@ -1661,10 +1631,130 @@
     "ast_hash": "1b900700ee5e3e7de1954d9f17b6654e",
     "semantic_hash": "1b900700ee5e3e7de1954d9f17b6654e"
   },
-  "PLANUNG-134-Handoff-Kompaktierung.md": {
-    "mtime": 1796313986.7459364,
-    "seen": 1796376132.8375967,
-    "ast_hash": "92337a3c422a041c6b4a90515e595e9c",
-    "semantic_hash": "92337a3c422a041c6b4a90515e595e9c"
+  "tests/archive-health-starter-tests.py": {
+    "mtime": 1797507058.456202,
+    "seen": 1797508221.6159115,
+    "ast_hash": "3599057423b7151a41d93f9ee2d20682",
+    "semantic_hash": "3599057423b7151a41d93f9ee2d20682"
+  },
+  "tests/fixtures/archive-health-starter-wp.php": {
+    "mtime": 1797507058.4572022,
+    "seen": 1797508221.6159234,
+    "ast_hash": "dd59dbf8653f5f1e52a8885aec03a951",
+    "semantic_hash": "dd59dbf8653f5f1e52a8885aec03a951"
+  },
+  "tests/fixtures/retention-sms-cron-fault.php": {
+    "mtime": 1797507058.459201,
+    "seen": 1797508221.6159325,
+    "ast_hash": "b731846525da8108b50da768a13b53e5",
+    "semantic_hash": "b731846525da8108b50da768a13b53e5"
+  },
+  "tests/retention-sms-continuation-engine.php": {
+    "mtime": 1797507058.4712074,
+    "seen": 1797508221.6159434,
+    "ast_hash": "d176d799cb9499b4e8b0da43fd161ff4",
+    "semantic_hash": "d176d799cb9499b4e8b0da43fd161ff4"
+  },
+  "tests/retention-sms-daily-variant2-engine.php": {
+    "mtime": 1797507058.4742084,
+    "seen": 1797508221.6159446,
+    "ast_hash": "d27d82cb5b12fcee4082a7b1e0cc8b3c",
+    "semantic_hash": "d27d82cb5b12fcee4082a7b1e0cc8b3c"
+  },
+  "tests/retention-sms-heartbeat-engine.php": {
+    "mtime": 1797507058.4782069,
+    "seen": 1797508221.6159465,
+    "ast_hash": "769b547172e682b5403350d6cc9f536f",
+    "semantic_hash": "769b547172e682b5403350d6cc9f536f"
+  },
+  "tests/retention-sms-late-sale-engine.php": {
+    "mtime": 1797507058.4802077,
+    "seen": 1797508221.6159477,
+    "ast_hash": "d96edd13dbf2354f8aaaab4d79ea0a45",
+    "semantic_hash": "d96edd13dbf2354f8aaaab4d79ea0a45"
+  },
+  "tests/retention-sms-parity-engine.php": {
+    "mtime": 1797507058.4827228,
+    "seen": 1797508221.6159494,
+    "ast_hash": "459c3c8ae621a8a860cebb8734f1da50",
+    "semantic_hash": "459c3c8ae621a8a860cebb8734f1da50"
+  },
+  "tests/retention-sms-recovery-engine.php": {
+    "mtime": 1797507058.4887269,
+    "seen": 1797508221.6159532,
+    "ast_hash": "331aad40eb9100685cb12333ebe5e6b3",
+    "semantic_hash": "331aad40eb9100685cb12333ebe5e6b3"
+  },
+  "tests/retention-sms-sales-budget-engine.php": {
+    "mtime": 1797507058.490727,
+    "seen": 1797508221.615955,
+    "ast_hash": "c77648814de6005247249e497632c89a",
+    "semantic_hash": "c77648814de6005247249e497632c89a"
+  },
+  "tests/retention-sms-sales-fixture.php": {
+    "mtime": 1797507058.4917269,
+    "seen": 1797508221.6159558,
+    "ast_hash": "31f929c03ef17e73ff2bcd424c3b65e8",
+    "semantic_hash": "31f929c03ef17e73ff2bcd424c3b65e8"
+  },
+  "tests/retention-sms-sales-proof-engine.php": {
+    "mtime": 1797507058.4927268,
+    "seen": 1797508221.6159565,
+    "ast_hash": "4396346a05db02b106a8c1c06e0d217b",
+    "semantic_hash": "4396346a05db02b106a8c1c06e0d217b"
+  },
+  "tests/retention-sms-scale-child.php": {
+    "mtime": 1797507058.4927268,
+    "seen": 1797508221.615957,
+    "ast_hash": "835c62c8d37b92599ee82087dfa85494",
+    "semantic_hash": "835c62c8d37b92599ee82087dfa85494"
+  },
+  "tests/retention-sms-scale-engine.php": {
+    "mtime": 1797507058.4937286,
+    "seen": 1797508221.6159575,
+    "ast_hash": "45b2e3dd6ed884f317e74175f96d18e6",
+    "semantic_hash": "45b2e3dd6ed884f317e74175f96d18e6"
+  },
+  "tests/retention-sms-scheduling-engine.php": {
+    "mtime": 1797507058.4947271,
+    "seen": 1797508221.615958,
+    "ast_hash": "b7cfe487e94fa51e8877c952bdf5edcb",
+    "semantic_hash": "b7cfe487e94fa51e8877c952bdf5edcb"
+  },
+  "tests/retention-sms-test-support.php": {
+    "mtime": 1797507058.4957283,
+    "seen": 1797508221.6159587,
+    "ast_hash": "b41544df67a3378bdf9af2692f7b1f52",
+    "semantic_hash": "b41544df67a3378bdf9af2692f7b1f52"
+  },
+  "tests/retention-sms-throughput-engine.php": {
+    "mtime": 1797507058.497728,
+    "seen": 1797508221.6159594,
+    "ast_hash": "f901950cd02fdff49daf582a4b08adba",
+    "semantic_hash": "f901950cd02fdff49daf582a4b08adba"
+  },
+  "tests/retention-sms-timeout-recovery-engine.php": {
+    "mtime": 1797507058.497728,
+    "seen": 1797508221.61596,
+    "ast_hash": "d1413efd404108898184cdb077e5fe72",
+    "semantic_hash": "d1413efd404108898184cdb077e5fe72"
+  },
+  "tests/retention-sms-variant2-batches-engine.php": {
+    "mtime": 1797507058.4987278,
+    "seen": 1797508221.6159604,
+    "ast_hash": "ab030cc52cc0312a4f437c1c2b3a442d",
+    "semantic_hash": "ab030cc52cc0312a4f437c1c2b3a442d"
+  },
+  "tests/retention-sms-wordpress-engine.php": {
+    "mtime": 1797507058.4997275,
+    "seen": 1797508221.6159608,
+    "ast_hash": "d7103d9694b7337a74d277233b800c12",
+    "semantic_hash": "d7103d9694b7337a74d277233b800c12"
+  },
+  "docs/operations/retention-sms-validation.md": {
+    "mtime": 1797507058.4402018,
+    "seen": 1797508221.6160138,
+    "ast_hash": "b88fb9d492d2e40b645bb7f6d74dc929",
+    "semantic_hash": "b88fb9d492d2e40b645bb7f6d74dc929"
   }
 }
