@@ -220,8 +220,6 @@ Ein linksseitiges Menü-Bar erstellen mit Submenüs
 Wenn nach Audit nicht mehr benötigt komplett aus der Codebase entfernen
 
 
-## 9: Retire `wp_kiwi_landing_kpi_summary`
-
 
 ## 10: Weitere Prozesse an das Operational-Event-Log anbinden
 
@@ -239,7 +237,9 @@ Für jede Anbindung vorab einen stabilen `correlation_key`, klare Fehler-/Recove
 ## 11: Gibt es noch alte, im Code verankerte "Einmal-Prozesse", die irgendeinen Umbau / Feature getriggert haben, aber jetzt nicht mehr benötigt werden?
 
 
+
 ## 12: Tests aufräumen?
+
 
 
 ## 13: Automatische E-Mail-Benachrichtigung für offene Operational Incidents
@@ -279,6 +279,12 @@ Diese Folgearbeit ist bewusst nicht Bestandteil von Issue `#110`. Die Benachrich
 - Keine E-Mail mit vollständigen Rohfehlern, Archivdaten, Credentials oder Secrets.
 - Keine Umsetzung innerhalb von Issue `#110`.
 
+
+
 ## 14: Indizes neu bewerten und evtl. entfernen
 
 - `wp_kiwi_landing_handoff_events` -- `created_landing_session_event`: plausibler Kandidat für späteres Entfernen, aber nicht als Nebenwirkung von #73. Erst auf Staging mit Summary-Laufzeit und allen Handoff-Abfragen prüfen.
+
+
+
+##
