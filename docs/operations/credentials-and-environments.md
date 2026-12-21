@@ -23,9 +23,9 @@ Aggregator credentials and related environment-specific integration settings are
 
 Landing-page definitions are no longer stored in `wp-config.php`. Their source of truth is:
 
-- `landing-pages/<landing-key>/integration.php`
-- `landing-pages/<landing-key>/index.html`
-- `landing-pages/<landing-key>/styles.css`
+- `landing-pages/<country>/<offer>/<landing-key>/integration.php`
+- `landing-pages/<country>/<offer>/<landing-key>/index.html`
+- `landing-pages/<country>/<offer>/<landing-key>/styles.css`
 
 Configuration access inside the codebase is currently handled through the shared configuration layer, currently `class-config.php`.
 
@@ -74,7 +74,7 @@ For exposing landing pages on multiple public domains:
 
 - no additional plugin constants are required for the current proxy/CNAME rollout
 - domain onboarding is handled at infrastructure level: DNS, certificates, reverse proxy
-- landing routing metadata remains in each `landing-pages/<landing-key>/integration.php`
+- landing routing metadata remains in each `landing-pages/<country>/<offer>/<landing-key>/integration.php`
 - keep full user journeys on one public hostname because current attribution/session cookies are host-scoped
 - if a future flow requires cross-root-domain redirects with shared attribution continuity, treat that as a separate capability design
 
