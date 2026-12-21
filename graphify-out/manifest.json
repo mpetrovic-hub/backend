@@ -12,16 +12,16 @@
     "semantic_hash": "edeabc760057cda77401df80bec1ce1c"
   },
   "includes/bootstrap.php": {
-    "mtime": 1796123788.6788785,
-    "seen": 1796124452.1345084,
-    "ast_hash": "a371a338c97f26538c6bd57883be771b",
-    "semantic_hash": "a371a338c97f26538c6bd57883be771b"
+    "mtime": 1797853455.9290428,
+    "seen": 1797854104.054534,
+    "ast_hash": "c2a4686e8e0fba80b58af1950643f8f9",
+    "semantic_hash": "c2a4686e8e0fba80b58af1950643f8f9"
   },
   "includes/core/class-config.php": {
-    "mtime": 1796123788.6788785,
-    "seen": 1796124452.1345093,
-    "ast_hash": "99e60715c301875b3af84066ba06277c",
-    "semantic_hash": "99e60715c301875b3af84066ba06277c"
+    "mtime": 1797853455.9290428,
+    "seen": 1797854104.0545356,
+    "ast_hash": "19ceb9cc07605e5e0db2b622ad6ea4d7",
+    "semantic_hash": "19ceb9cc07605e5e0db2b622ad6ea4d7"
   },
   "includes/core/class-container.php": {
     "mtime": 1773322089.2030416,
@@ -36,10 +36,10 @@
     "semantic_hash": "d100002679be54d0fc68ebb3f55b40d8"
   },
   "includes/core/class-plugin.php": {
-    "mtime": 1797507058.4412012,
-    "seen": 1797508221.6158185,
-    "ast_hash": "2b2c790a05b8710be3740fba562952d4",
-    "semantic_hash": "2b2c790a05b8710be3740fba562952d4"
+    "mtime": 1797853455.9300427,
+    "seen": 1797854104.0545423,
+    "ast_hash": "579da8c6d53700365f285b3ba84654b1",
+    "semantic_hash": "579da8c6d53700365f285b3ba84654b1"
   },
   "includes/core/class-request-context.php": {
     "mtime": 1773322089.2030416,
@@ -72,16 +72,16 @@
     "semantic_hash": "8467b4b033e45790941df77ef90f10d5"
   },
   "includes/http/class-landing-kpi-rest-routes.php": {
-    "mtime": 1787652299.1380386,
-    "seen": 1796124452.1345177,
-    "ast_hash": "8f5a66cfbd6d75e9123f7b11fbdb1ef2",
-    "semantic_hash": "8f5a66cfbd6d75e9123f7b11fbdb1ef2"
+    "mtime": 1797853455.9310448,
+    "seen": 1797854104.054548,
+    "ast_hash": "3ac4b4ab626c75b3d44593d9d5b39834",
+    "semantic_hash": "3ac4b4ab626c75b3d44593d9d5b39834"
   },
   "includes/http/class-landing-page-router.php": {
-    "mtime": 1796374928.0170329,
-    "seen": 1796376132.8373268,
-    "ast_hash": "49328d07d5cf1ecd93e3cbb0f6083167",
-    "semantic_hash": "49328d07d5cf1ecd93e3cbb0f6083167"
+    "mtime": 1797853455.9320445,
+    "seen": 1797854104.054549,
+    "ast_hash": "53dec1e1fa75c4e429520f95bcb9a21d",
+    "semantic_hash": "53dec1e1fa75c4e429520f95bcb9a21d"
   },
   "includes/http/class-nth-rest-routes.php": {
     "mtime": 1775739701.0481691,
@@ -114,10 +114,10 @@
     "semantic_hash": "d41d8cd98f00b204e9800998ecf8427e"
   },
   "includes/landing-pages/class-landing-page-registry.php": {
-    "mtime": 1796374928.0210323,
-    "seen": 1796376132.8373349,
-    "ast_hash": "9e38f8e42eacc539f3118ba0393ef9d5",
-    "semantic_hash": "9e38f8e42eacc539f3118ba0393ef9d5"
+    "mtime": 1797853455.9330435,
+    "seen": 1797854104.054555,
+    "ast_hash": "0360d24e0caf296c2b3e959b835ba331",
+    "semantic_hash": "0360d24e0caf296c2b3e959b835ba331"
   },
   "includes/providers/class-routed-operator-lookup-provider.php": {
     "mtime": 1774520571.8799634,
@@ -245,12 +245,6 @@
     "ast_hash": "2e53af3d1b276709f76b0a7e0c9c00ae",
     "semantic_hash": "2e53af3d1b276709f76b0a7e0c9c00ae"
   },
-  "includes/repositories/class-landing-kpi-summary-repository.php": {
-    "mtime": 1796123788.7051086,
-    "seen": 1796124452.134538,
-    "ast_hash": "f3df1e54efe2076ad88287360449c563",
-    "semantic_hash": "f3df1e54efe2076ad88287360449c563"
-  },
   "includes/repositories/class-landing-page-session-repository.php": {
     "mtime": 1780227156.0885582,
     "seen": 1796124452.1345384,
@@ -324,10 +318,10 @@
     "semantic_hash": "2dbc170593c764f73e3db9751af7ad4f"
   },
   "includes/services/class-conversion-attribution-resolver.php": {
-    "mtime": 1796123788.7426643,
-    "seen": 1796124452.1345477,
-    "ast_hash": "e2f86dd35500c11a098d42edb811b48f",
-    "semantic_hash": "e2f86dd35500c11a098d42edb811b48f"
+    "mtime": 1797853455.9340417,
+    "seen": 1797854104.054589,
+    "ast_hash": "9931ef88b3a41bfb4e60362b00514627",
+    "semantic_hash": "9931ef88b3a41bfb4e60362b00514627"
   },
   "includes/services/class-device-context-normalizer.php": {
     "mtime": 1780227156.0905583,
@@ -364,12 +358,6 @@
     "seen": 1796124452.134551,
     "ast_hash": "ba66a11e528ec0894348965b5acca44a",
     "semantic_hash": "ba66a11e528ec0894348965b5acca44a"
-  },
-  "includes/services/class-landing-kpi-service.php": {
-    "mtime": 1776095835.8571131,
-    "seen": 1796124452.1345515,
-    "ast_hash": "7b92badbf84ffcb482d194130701c79f",
-    "semantic_hash": "7b92badbf84ffcb482d194130701c79f"
   },
   "includes/services/class-landing-page-gallery-service.php": {
     "mtime": 1777028468.373663,
@@ -545,59 +533,11 @@
     "ast_hash": "6a39e0e585fd4e4d0a75387ef78b9631",
     "semantic_hash": "6a39e0e585fd4e4d0a75387ef78b9631"
   },
-  "landing-pages/lp2-fr/integration.php": {
-    "mtime": 1796374928.0250323,
-    "seen": 1796376132.8374653,
-    "ast_hash": "39364ab8d4bd2cfc5746adc1b741c9b8",
-    "semantic_hash": "39364ab8d4bd2cfc5746adc1b741c9b8"
-  },
-  "landing-pages/lp3-fr/integration.php": {
-    "mtime": 1796374928.029034,
-    "seen": 1796376132.8374665,
-    "ast_hash": "2fd1b03ca80ff290446091511b07d41a",
-    "semantic_hash": "2fd1b03ca80ff290446091511b07d41a"
-  },
-  "landing-pages/lp4-fr-img-preload-responsive-test/integration.php": {
-    "mtime": 1796374928.0330317,
-    "seen": 1796376132.8374674,
-    "ast_hash": "8e34f288604daa48c8e10bd3c443097b",
-    "semantic_hash": "8e34f288604daa48c8e10bd3c443097b"
-  },
-  "landing-pages/lp4-fr/integration.php": {
-    "mtime": 1796374928.0370307,
-    "seen": 1796376132.8374686,
-    "ast_hash": "12f549aa1ed81a24f489bc5a19eb2569",
-    "semantic_hash": "12f549aa1ed81a24f489bc5a19eb2569"
-  },
-  "landing-pages/lp5-fr-v2/integration.php": {
-    "mtime": 1796374928.0410306,
-    "seen": 1796376132.8374696,
-    "ast_hash": "89f43c2e1967c3ea052225ed9ca3af96",
-    "semantic_hash": "89f43c2e1967c3ea052225ed9ca3af96"
-  },
-  "landing-pages/lp5-fr/integration.php": {
-    "mtime": 1796374928.0450306,
-    "seen": 1796376132.8374708,
-    "ast_hash": "e07e945f23c06318fa33ae48ba543450",
-    "semantic_hash": "e07e945f23c06318fa33ae48ba543450"
-  },
-  "landing-pages/lp6-fr-v2/integration.php": {
-    "mtime": 1796374928.0500302,
-    "seen": 1796376132.8374717,
-    "ast_hash": "33d8756be96fce1e4b91c0cc1d2074db",
-    "semantic_hash": "33d8756be96fce1e4b91c0cc1d2074db"
-  },
-  "landing-pages/lp6-fr/integration.php": {
-    "mtime": 1796374928.0550303,
-    "seen": 1796376132.8374724,
-    "ast_hash": "9563f551d7a1ed57b902f79b49eb436d",
-    "semantic_hash": "9563f551d7a1ed57b902f79b49eb436d"
-  },
   "tests/run-tests.php": {
-    "mtime": 1797507058.5042377,
-    "seen": 1797508221.6159616,
-    "ast_hash": "d3b67a8d5907c809a0ec5e6a21359afd",
-    "semantic_hash": "d3b67a8d5907c809a0ec5e6a21359afd"
+    "mtime": 1797853455.9501712,
+    "seen": 1797854104.0547009,
+    "ast_hash": "e2d82d7fef7b384c321726c06c374839",
+    "semantic_hash": "e2d82d7fef7b384c321726c06c374839"
   },
   ".github/ISSUE_TEMPLATE/codex-quick-task.md": {
     "mtime": 1784827482.470439,
@@ -618,10 +558,10 @@
     "semantic_hash": "3f947c2b69ad7a68bc55579c293b22aa"
   },
   "CHANGELOG.md": {
-    "mtime": 1797507154.0884163,
-    "seen": 1797508221.6159866,
-    "ast_hash": "87277efa23f5493585e613b23964d9de",
-    "semantic_hash": "87277efa23f5493585e613b23964d9de"
+    "mtime": 1797853455.923038,
+    "seen": 1797854104.0547287,
+    "ast_hash": "c955568cbdd1f03d0ed9e883b659bee8",
+    "semantic_hash": "c955568cbdd1f03d0ed9e883b659bee8"
   },
   "GLOSSARY.md": {
     "mtime": 1796842495.3572989,
@@ -642,10 +582,10 @@
     "semantic_hash": "4090963eb0d876c60687688374ad3989"
   },
   "docs/architecture/capability-matrix.md": {
-    "mtime": 1787652299.1320386,
-    "seen": 1796124452.1346505,
-    "ast_hash": "2623f3d19aff3b28ffc61131e4ab50cb",
-    "semantic_hash": "2623f3d19aff3b28ffc61131e4ab50cb"
+    "mtime": 1797853455.9240372,
+    "seen": 1797854104.0547366,
+    "ast_hash": "26ef476ead104566da15e2a838974f7d",
+    "semantic_hash": "26ef476ead104566da15e2a838974f7d"
   },
   "docs/architecture/click-attribution-and-postbacks.md": {
     "mtime": 1783505468.9486325,
@@ -654,10 +594,10 @@
     "semantic_hash": "b084079055fb5e455037974260289bdb"
   },
   "docs/architecture/landing-page-architecture.md": {
-    "mtime": 1796374928.002523,
-    "seen": 1796376132.8376098,
-    "ast_hash": "0896ba49b468d3082a48ca706881ff2e",
-    "semantic_hash": "0896ba49b468d3082a48ca706881ff2e"
+    "mtime": 1797853455.9250386,
+    "seen": 1797854104.0547378,
+    "ast_hash": "7d6943bb44710a2c4163a7591f22e76b",
+    "semantic_hash": "7d6943bb44710a2c4163a7591f22e76b"
   },
   "docs/integrations/dimoco/general-api-dimoco.md": {
     "mtime": 1783505664.1172328,
@@ -696,64 +636,16 @@
     "semantic_hash": "647a380756793c5b752c03c3f37de528"
   },
   "docs/operations/credentials-and-environments.md": {
-    "mtime": 1795088992.09817,
-    "seen": 1796124452.1346624,
-    "ast_hash": "aeda9ce6b1ce1927289493fed37b265a",
-    "semantic_hash": "aeda9ce6b1ce1927289493fed37b265a"
+    "mtime": 1797853455.9260442,
+    "seen": 1797854104.0547507,
+    "ast_hash": "cfe56fa0bccc48bea544e424d5569844",
+    "semantic_hash": "cfe56fa0bccc48bea544e424d5569844"
   },
   "docs/operations/vps-endpoint-runbook.md": {
     "mtime": 1776439142.519776,
     "seen": 1796124452.1346667,
     "ast_hash": "1b4a24a1def2095575ea5f94f61e6197",
     "semantic_hash": "1b4a24a1def2095575ea5f94f61e6197"
-  },
-  "landing-pages/lp2-fr/index.html": {
-    "mtime": 1777555477.1081986,
-    "seen": 1796124452.1346672,
-    "ast_hash": "78ba5a16005d9b6fac4a913c204592f1",
-    "semantic_hash": "78ba5a16005d9b6fac4a913c204592f1"
-  },
-  "landing-pages/lp3-fr/index.html": {
-    "mtime": 1777579786.8857715,
-    "seen": 1796124452.1346679,
-    "ast_hash": "c7727a984c12cebcf980f0fdf587a636",
-    "semantic_hash": "c7727a984c12cebcf980f0fdf587a636"
-  },
-  "landing-pages/lp4-fr-img-preload-responsive-test/index.html": {
-    "mtime": 1777467241.038298,
-    "seen": 1796124452.1346686,
-    "ast_hash": "054f515067c4920218558390c0d521b0",
-    "semantic_hash": "054f515067c4920218558390c0d521b0"
-  },
-  "landing-pages/lp4-fr/index.html": {
-    "mtime": 1777580033.985852,
-    "seen": 1796124452.134669,
-    "ast_hash": "ba8d8b0bb227d9108148b2895ba67620",
-    "semantic_hash": "ba8d8b0bb227d9108148b2895ba67620"
-  },
-  "landing-pages/lp5-fr-v2/index.html": {
-    "mtime": 1777899976.8237243,
-    "seen": 1796124452.1346695,
-    "ast_hash": "ce273c5d0101597ed24d5f026ae038ef",
-    "semantic_hash": "ce273c5d0101597ed24d5f026ae038ef"
-  },
-  "landing-pages/lp5-fr/index.html": {
-    "mtime": 1777579799.2597716,
-    "seen": 1796124452.13467,
-    "ast_hash": "59082a054a645333d88b05691bb7b580",
-    "semantic_hash": "59082a054a645333d88b05691bb7b580"
-  },
-  "landing-pages/lp6-fr-v2/index.html": {
-    "mtime": 1778857258.5833504,
-    "seen": 1796124452.1346705,
-    "ast_hash": "2eb4a0aaf58149eaf10364215a10cfb3",
-    "semantic_hash": "2eb4a0aaf58149eaf10364215a10cfb3"
-  },
-  "landing-pages/lp6-fr/index.html": {
-    "mtime": 1777759203.9440129,
-    "seen": 1796124452.1346714,
-    "ast_hash": "d7a52f2937637fba99d3ee14949d714f",
-    "semantic_hash": "d7a52f2937637fba99d3ee14949d714f"
   },
   "docs/integrations/dimoco/source/2025 AT Kcommerce Video 115511 integration guide.pdf": {
     "mtime": 1780605881.578828,
@@ -804,28 +696,28 @@
     "semantic_hash": "213c43e3f4bc63daa7a832be4c03ce98"
   },
   "tests/database-deployment-tests.php": {
-    "mtime": 1795088992.1101718,
-    "seen": 1796124452.1345904,
-    "ast_hash": "2538eb2461078238b87abf214d3d1c29",
-    "semantic_hash": "2538eb2461078238b87abf214d3d1c29"
+    "mtime": 1797853455.946555,
+    "seen": 1797854104.054647,
+    "ast_hash": "342fc4aa724facc621dd30d0d8c216b4",
+    "semantic_hash": "342fc4aa724facc621dd30d0d8c216b4"
   },
   "tools/database/class-database-deployment-service.php": {
-    "mtime": 1790670102.9547596,
-    "seen": 1796124452.1346297,
-    "ast_hash": "ee7f7c4b6a866bfc2833f7064868e716",
-    "semantic_hash": "ee7f7c4b6a866bfc2833f7064868e716"
+    "mtime": 1797853455.9511745,
+    "seen": 1797854104.0547082,
+    "ast_hash": "cc7468ba840d68d0fda024d11f91f013",
+    "semantic_hash": "cc7468ba840d68d0fda024d11f91f013"
   },
   "tools/database/kiwi-database.php": {
-    "mtime": 1787652299.1500397,
-    "seen": 1796124452.1346326,
-    "ast_hash": "f0849905abcf8e6fd6e8a98f4a7d2744",
-    "semantic_hash": "f0849905abcf8e6fd6e8a98f4a7d2744"
+    "mtime": 1797853455.9521756,
+    "seen": 1797854104.0547135,
+    "ast_hash": "e0c089c5b8fc0e0c0516385252088c45",
+    "semantic_hash": "e0c089c5b8fc0e0c0516385252088c45"
   },
   "tools/database/schema-contract.php": {
-    "mtime": 1790670102.9717581,
-    "seen": 1796124452.134639,
-    "ast_hash": "e5a0a9e34e972a164239964ed21b3f36",
-    "semantic_hash": "e5a0a9e34e972a164239964ed21b3f36"
+    "mtime": 1797853455.9541745,
+    "seen": 1797854104.054722,
+    "ast_hash": "1b5d90ba50dff4c4a0c9041e97af21f0",
+    "semantic_hash": "1b5d90ba50dff4c4a0c9041e97af21f0"
   },
   "docs/INDEX.md": {
     "mtime": 1795089005.388857,
@@ -882,10 +774,10 @@
     "semantic_hash": "d03aabe56cac292cafd4dfd37c4b0a8f"
   },
   "docs/integrations/nth/fr/one-off/fr-one-off-nth-api.md": {
-    "mtime": 1783505679.4264817,
-    "seen": 1796124452.1346588,
-    "ast_hash": "b4395a6f5b530550222c09b8b382df74",
-    "semantic_hash": "b4395a6f5b530550222c09b8b382df74"
+    "mtime": 1797853455.9260442,
+    "seen": 1797854104.0547464,
+    "ast_hash": "2578d68f4abbd777af8b3274ff1a2b2d",
+    "semantic_hash": "2578d68f4abbd777af8b3274ff1a2b2d"
   },
   "docs/operations/INDEX.md": {
     "mtime": 1797507058.4372003,
@@ -900,22 +792,22 @@
     "semantic_hash": "60b06c5c074b497cbbce3a2738e77729"
   },
   "docs/operations/database-migrations.md": {
-    "mtime": 1790670102.8707268,
-    "seen": 1796124452.134663,
-    "ast_hash": "2c757d1f7d8511b496707f83226f457d",
-    "semantic_hash": "2c757d1f7d8511b496707f83226f457d"
+    "mtime": 1797853455.9270434,
+    "seen": 1797854104.0547512,
+    "ast_hash": "4061f35d6815faf5c42b90e1b65c3c73",
+    "semantic_hash": "4061f35d6815faf5c42b90e1b65c3c73"
   },
   "docs/operations/landing-funnel-analytics.md": {
-    "mtime": 1790670102.9162467,
-    "seen": 1796124452.1346636,
-    "ast_hash": "ce1e25b0576b404121315e2b34b111db",
-    "semantic_hash": "ce1e25b0576b404121315e2b34b111db"
+    "mtime": 1797853455.9270434,
+    "seen": 1797854104.054752,
+    "ast_hash": "301a773ea5d14471df41ec6951b5336d",
+    "semantic_hash": "301a773ea5d14471df41ec6951b5336d"
   },
   "docs/operations/landing-page-runtime.md": {
-    "mtime": 1796374928.007524,
-    "seen": 1796376132.8376377,
-    "ast_hash": "a0cca8909ef4e21a10e655dd6324c19e",
-    "semantic_hash": "a0cca8909ef4e21a10e655dd6324c19e"
+    "mtime": 1797853455.9280424,
+    "seen": 1797854104.0547526,
+    "ast_hash": "0183a2a5657288c1f73f39c276aa69a5",
+    "semantic_hash": "0183a2a5657288c1f73f39c276aa69a5"
   },
   "docs/operations/operational-events-runbook.md": {
     "mtime": 1790670102.9162467,
@@ -1434,10 +1326,10 @@
     "semantic_hash": "6384b93b49cfc7b62f0be4cd3ea496c8"
   },
   "docs/agents/issue-tracker.md": {
-    "mtime": 1797507059.406657,
-    "seen": 1797508221.6159925,
-    "ast_hash": "618d5df9e36fb3bd5462216c5f94e05f",
-    "semantic_hash": "618d5df9e36fb3bd5462216c5f94e05f"
+    "mtime": 1797853509.9456065,
+    "seen": 1797854104.0547352,
+    "ast_hash": "34e9677ed32a0d80444678378f86208d",
+    "semantic_hash": "34e9677ed32a0d80444678378f86208d"
   },
   "tests/evidence/archive-health-read-brake-138/README.md": {
     "mtime": 1791824887.6293728,
@@ -1536,10 +1428,10 @@
     "semantic_hash": "2a347648e193c204d4be5eaaa71ee400"
   },
   "tests/retention-sms-landing-events-engine.php": {
-    "mtime": 1796123788.857345,
-    "seen": 1796124452.134619,
-    "ast_hash": "f4416412e4d16824364ea40bebdda765",
-    "semantic_hash": "f4416412e4d16824364ea40bebdda765"
+    "mtime": 1797853455.9475563,
+    "seen": 1797854104.054684,
+    "ast_hash": "ad5c68b47339ad9f076db947bfa1278d",
+    "semantic_hash": "ad5c68b47339ad9f076db947bfa1278d"
   },
   "tests/retention-sms-live-engine.php": {
     "mtime": 1797507058.481715,
@@ -1756,5 +1648,107 @@
     "seen": 1797508221.6160138,
     "ast_hash": "b88fb9d492d2e40b645bb7f6d74dc929",
     "semantic_hash": "b88fb9d492d2e40b645bb7f6d74dc929"
+  },
+  "landing-pages/FR/MyJoyplay/lp2-fr/integration.php": {
+    "mtime": 1797853455.9360433,
+    "seen": 1797854104.0546355,
+    "ast_hash": "39364ab8d4bd2cfc5746adc1b741c9b8",
+    "semantic_hash": "39364ab8d4bd2cfc5746adc1b741c9b8"
+  },
+  "landing-pages/FR/MyJoyplay/lp3-fr/integration.php": {
+    "mtime": 1797853455.937043,
+    "seen": 1797854104.0546362,
+    "ast_hash": "2fd1b03ca80ff290446091511b07d41a",
+    "semantic_hash": "2fd1b03ca80ff290446091511b07d41a"
+  },
+  "landing-pages/FR/MyJoyplay/lp4-fr/integration.php": {
+    "mtime": 1797853455.9390428,
+    "seen": 1797854104.054637,
+    "ast_hash": "12f549aa1ed81a24f489bc5a19eb2569",
+    "semantic_hash": "12f549aa1ed81a24f489bc5a19eb2569"
+  },
+  "landing-pages/FR/MyJoyplay/lp5-fr-v2/integration.php": {
+    "mtime": 1797853455.9405472,
+    "seen": 1797854104.0546381,
+    "ast_hash": "89f43c2e1967c3ea052225ed9ca3af96",
+    "semantic_hash": "89f43c2e1967c3ea052225ed9ca3af96"
+  },
+  "landing-pages/FR/MyJoyplay/lp5-fr/integration.php": {
+    "mtime": 1797853455.9425514,
+    "seen": 1797854104.0546386,
+    "ast_hash": "e07e945f23c06318fa33ae48ba543450",
+    "semantic_hash": "e07e945f23c06318fa33ae48ba543450"
+  },
+  "landing-pages/FR/MyJoyplay/lp6-fr-v2/integration.php": {
+    "mtime": 1797853455.9435523,
+    "seen": 1797854104.054639,
+    "ast_hash": "33d8756be96fce1e4b91c0cc1d2074db",
+    "semantic_hash": "33d8756be96fce1e4b91c0cc1d2074db"
+  },
+  "landing-pages/FR/MyJoyplay/lp6-fr/integration.php": {
+    "mtime": 1797853455.944555,
+    "seen": 1797854104.05464,
+    "ast_hash": "9563f551d7a1ed57b902f79b49eb436d",
+    "semantic_hash": "9563f551d7a1ed57b902f79b49eb436d"
+  },
+  "tests/landing-kpi-summary-retirement-tests.php": {
+    "mtime": 1797853455.946555,
+    "seen": 1797854104.0546694,
+    "ast_hash": "aad0a4a7774a8bab8778199823eecb2b",
+    "semantic_hash": "aad0a4a7774a8bab8778199823eecb2b"
+  },
+  "tools/database/migrations/class-landing-kpi-summary-retirement-service.php": {
+    "mtime": 1797853455.9521756,
+    "seen": 1797854104.054716,
+    "ast_hash": "46cd18259f885bc14b274be4b02fa302",
+    "semantic_hash": "46cd18259f885bc14b274be4b02fa302"
+  },
+  "tools/database/migrations/landing-kpi-summary-retirement.php": {
+    "mtime": 1797853455.9531746,
+    "seen": 1797854104.0547192,
+    "ast_hash": "16747f759a2c0eabecf1cb11e3eff969",
+    "semantic_hash": "16747f759a2c0eabecf1cb11e3eff969"
+  },
+  "landing-pages/FR/MyJoyplay/lp2-fr/index.html": {
+    "mtime": 1797853455.935042,
+    "seen": 1797854104.0547564,
+    "ast_hash": "5adff302dd41bebab8b43676938eed90",
+    "semantic_hash": "5adff302dd41bebab8b43676938eed90"
+  },
+  "landing-pages/FR/MyJoyplay/lp3-fr/index.html": {
+    "mtime": 1797853455.937043,
+    "seen": 1797854104.054757,
+    "ast_hash": "a49c12ddfbcd746a415c3d48c94a922c",
+    "semantic_hash": "a49c12ddfbcd746a415c3d48c94a922c"
+  },
+  "landing-pages/FR/MyJoyplay/lp4-fr/index.html": {
+    "mtime": 1797853455.938045,
+    "seen": 1797854104.0547576,
+    "ast_hash": "ba8d8b0bb227d9108148b2895ba67620",
+    "semantic_hash": "ba8d8b0bb227d9108148b2895ba67620"
+  },
+  "landing-pages/FR/MyJoyplay/lp5-fr-v2/index.html": {
+    "mtime": 1797853455.9390428,
+    "seen": 1797854104.0547583,
+    "ast_hash": "e386faa6ec39e5c27051ebb78797c019",
+    "semantic_hash": "e386faa6ec39e5c27051ebb78797c019"
+  },
+  "landing-pages/FR/MyJoyplay/lp5-fr/index.html": {
+    "mtime": 1797853455.9415514,
+    "seen": 1797854104.054759,
+    "ast_hash": "a81bd1af2d344628640ba511e9c87f3b",
+    "semantic_hash": "a81bd1af2d344628640ba511e9c87f3b"
+  },
+  "landing-pages/FR/MyJoyplay/lp6-fr-v2/index.html": {
+    "mtime": 1797853455.9435523,
+    "seen": 1797854104.0547595,
+    "ast_hash": "01247a89d3a550317536bed04351a3ac",
+    "semantic_hash": "01247a89d3a550317536bed04351a3ac"
+  },
+  "landing-pages/FR/MyJoyplay/lp6-fr/index.html": {
+    "mtime": 1797853455.944555,
+    "seen": 1797854104.05476,
+    "ast_hash": "08569eb5f10e3a219bb61088da234d74",
+    "semantic_hash": "08569eb5f10e3a219bb61088da234d74"
   }
 }
