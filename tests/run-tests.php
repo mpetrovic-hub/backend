@@ -6223,9 +6223,18 @@ kiwi_run_test('Kiwi_Landing_Page_Router resolves active filesystem landing varia
         );
     }
 
-    $dedicated_host_match = $router->resolve_request('frlp2.joy-play.com', '/');
-
-    kiwi_assert_same('lp5-fr', $dedicated_host_match['landing_key'] ?? '', 'Expected lp5-fr dedicated host routing to resolve.');
+    $lp5_campaign_match = $router->resolve_request('your.joy-play.com', '/lp/fr/myjoyplay5');
+    kiwi_assert_same('lp5-fr', $lp5_campaign_match['landing_key'] ?? '', 'Expected the active LP5 campaign link to resolve.');
+    kiwi_assert_same(
+        ['your.joy-play.com'],
+        $lp5_campaign_match['landing_page']['hostnames'] ?? [],
+        'Expected LP5 to list its active campaign hostname.'
+    );
+    kiwi_assert_same(
+        null,
+        $router->resolve_request('frlp2.joy-play.com', '/'),
+        'Expected the retired hostname to have no dedicated landing route.'
+    );
     $shared_host_match = $router->resolve_request('your.joy-play.com', '/');
     kiwi_assert_same('lp2-fr', $shared_host_match['landing_key'] ?? '', 'Expected the default page for the shared host to stay the same.');
     kiwi_assert_same(
