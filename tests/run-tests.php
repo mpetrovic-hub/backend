@@ -554,10 +554,11 @@ function kiwi_write_landing_page_fixture(
     string $folder_name,
     array $metadata_overrides = [],
     bool $with_styles = true,
-    bool $create_docs_file = true
-): void {
-    $landing_root = $project_root . DIRECTORY_SEPARATOR . 'landing-pages';
-    $folder_path = $landing_root . DIRECTORY_SEPARATOR . $folder_name;
+    bool $create_docs_file = true,
+    string $parent_folder = 'FR/MyJoyplay'
+): string {
+    $landing_root = $project_root . '/landing-pages';
+    $folder_path = $landing_root . '/' . ($parent_folder === '' ? '' : $parent_folder . '/') . $folder_name;
 
     kiwi_write_file(
         $folder_path . DIRECTORY_SEPARATOR . 'index.html',
@@ -600,6 +601,7 @@ function kiwi_write_landing_page_fixture(
             );
         }
     }
+    return $folder_path;
 }
 
 function kiwi_write_variant_agent_fixture(
@@ -616,14 +618,12 @@ function kiwi_write_variant_agent_fixture(
         "# Fixture AGENTS\n\nAgent operating instructions.\n"
     );
 
-    kiwi_write_landing_page_fixture($project_root, $folder_name, [
+    $folder_path = kiwi_write_landing_page_fixture($project_root, $folder_name, [
         'title' => $landing_title,
         'keyword' => 'JPLAY',
         'shortcode' => '84072',
         'price_label' => '4,50 EUR / SMS + prix d\'un SMS',
     ]);
-
-    $folder_path = $project_root . DIRECTORY_SEPARATOR . 'landing-pages' . DIRECTORY_SEPARATOR . $folder_name;
 
     kiwi_write_file(
         $folder_path . DIRECTORY_SEPARATOR . 'index.html',
@@ -5525,20 +5525,18 @@ kiwi_run_test('Kiwi_Landing_Page_Registry enforces required files and reports ac
     $project_root = kiwi_create_temp_directory('kiwi_lp_missing');
 
     try {
-        kiwi_write_landing_page_fixture($project_root, 'lp2-fr', [], false);
+        foreach (['index.html', 'styles.css', 'integration.php'] as $required_file) {
+            $folder_path = kiwi_write_landing_page_fixture($project_root, 'lp2-fr');
+            unlink($folder_path . '/' . $required_file);
 
-        $registry = new Kiwi_Landing_Page_Registry(
-            $project_root . DIRECTORY_SEPARATOR . 'landing-pages',
-            $project_root
-        );
-        $errors = $registry->get_errors();
-
-        kiwi_assert_true(!empty($errors), 'Expected invalid landing page folders to produce validation errors.');
-        kiwi_assert_contains(
-            'Landing page "lp2-fr" is missing styles.css.',
-            implode("\n", array_map('strval', $errors)),
-            'Expected validation errors to clearly name the missing required file.'
-        );
+            $registry = new Kiwi_Landing_Page_Registry($project_root . '/landing-pages', $project_root);
+            kiwi_assert_same(null, $registry->get_by_key('lp2-fr'), 'Expected an incomplete page to be unavailable.');
+            kiwi_assert_same(
+                ['Landing page "FR/MyJoyplay/lp2-fr" is missing ' . $required_file . '.'],
+                $registry->get_errors(),
+                'Expected validation errors to name the folder and the missing required file.'
+            );
+        }
     } finally {
         kiwi_remove_directory($project_root);
     }
@@ -5564,7 +5562,7 @@ kiwi_run_test('Kiwi_Config fails loudly in debug mode when filesystem landing pa
         }
 
         kiwi_assert_contains(
-            'Landing page "lp2-fr" is missing styles.css.',
+            'Landing page "FR/MyJoyplay/lp2-fr" is missing styles.css.',
             $caught_message,
             'Expected debug-mode loading to throw a clear validation error for invalid landing pages.'
         );
@@ -5612,6 +5610,9 @@ kiwi_run_test('Kiwi_Config loads landing pages exclusively from the filesystem r
         kiwi_write_landing_page_fixture($project_root, 'lp2-fr', [
             'flow' => 'filesystem-flow',
         ]);
+        kiwi_write_landing_page_fixture($project_root, 'lp3-fr', parent_folder: '');
+        kiwi_write_landing_page_fixture($project_root, 'lp4-fr', parent_folder: 'FR');
+        kiwi_write_landing_page_fixture($project_root, 'lp5-fr', parent_folder: 'FR/MyJoyplay/Extra');
 
         $config = new Kiwi_Test_Runtime_Config($project_root . DIRECTORY_SEPARATOR . 'landing-pages');
 
@@ -5621,6 +5622,62 @@ kiwi_run_test('Kiwi_Config loads landing pages exclusively from the filesystem r
             'filesystem-flow',
             $landing_pages['lp2-fr']['flow'] ?? '',
             'Expected filesystem landing pages to come from the registry.'
+        );
+        kiwi_assert_same(['lp2-fr'], array_keys($landing_pages), 'Expected only candidates under country, offer, and page folders to load.');
+    } finally {
+        kiwi_remove_directory($project_root);
+    }
+});
+
+kiwi_run_test('A landing page in a different country folder keeps its configured route and shows a gallery warning', function (): void {
+    $project_root = kiwi_create_temp_directory('kiwi_lp_country_folder');
+
+    try {
+        kiwi_write_landing_page_fixture($project_root, 'lp2-fr', parent_folder: 'AT/MyJoyplay');
+        $config = new Kiwi_Test_Runtime_Config($project_root . '/landing-pages', true);
+        $router = new Kiwi_Landing_Page_Router($config, new Kiwi_Landing_Page_Session_Repository(), 'https://example.test/plugin/');
+
+        $match = $router->resolve_request('backend.example.test', '/lp/fr/myjoyplay');
+        kiwi_assert_same('lp2-fr', $match['landing_key'] ?? '', 'Expected the original path to stay routable.');
+        kiwi_assert_same('FR', $match['landing_page']['country'] ?? '', 'Expected country to come from integration.php.');
+        kiwi_assert_same('nth-fr-one-off', $match['landing_page']['flow'] ?? '', 'Expected the existing flow to stay in use.');
+        kiwi_assert_same('nth_fr_one_off_jplay', $match['landing_page']['service_key'] ?? '', 'Expected the existing service to stay in use.');
+
+        $gallery = (new Kiwi_Landing_Page_Gallery_Service($config))->build_gallery_data();
+        kiwi_assert_same(['lp2-fr'], array_column($gallery['entries'], 'key'), 'Expected the misplaced page to appear in the gallery.');
+        kiwi_assert_same(
+            ['Landing page "AT/MyJoyplay/lp2-fr" is in the wrong country folder. Expected "FR" from integration.php.'],
+            $gallery['errors'],
+            'Expected the gallery to identify the misplaced folder and the configured country.'
+        );
+    } finally {
+        kiwi_remove_directory($project_root);
+    }
+});
+
+kiwi_run_test('A duplicate landing key is unavailable even when both copies use the same path', function (): void {
+    $project_root = kiwi_create_temp_directory('kiwi_lp_duplicate_key');
+
+    try {
+        kiwi_write_landing_page_fixture($project_root, 'lp2-fr');
+        kiwi_write_landing_page_fixture($project_root, 'lp2-fr', parent_folder: 'FR/Other offer');
+        kiwi_write_landing_page_fixture($project_root, 'lp3-fr', [
+            'backend_path' => '/lp/fr/myjoyplay3',
+        ]);
+
+        $config = new Kiwi_Test_Runtime_Config($project_root . '/landing-pages');
+        $router = new Kiwi_Landing_Page_Router($config, new Kiwi_Landing_Page_Session_Repository(), 'https://example.test/plugin/');
+
+        kiwi_assert_same(null, $router->resolve_request('backend.example.test', '/lp/fr/myjoyplay'), 'Expected no colliding page to be routed.');
+        $match = $router->resolve_request('backend.example.test', '/lp/fr/myjoyplay3');
+        kiwi_assert_same('lp3-fr', $match['landing_key'] ?? '', 'Expected an independent page to stay routable.');
+
+        $gallery = (new Kiwi_Landing_Page_Gallery_Service($config))->build_gallery_data();
+        kiwi_assert_same(['lp3-fr'], array_column($gallery['entries'], 'key'), 'Expected every colliding copy to be absent from the gallery.');
+        kiwi_assert_same(
+            ['Duplicate landing page key "lp2-fr" in folders: FR/MyJoyplay/lp2-fr, FR/Other offer/lp2-fr.'],
+            $gallery['errors'],
+            'Expected the gallery to identify the key and both folders.'
         );
     } finally {
         kiwi_remove_directory($project_root);
@@ -5722,7 +5779,8 @@ kiwi_run_test('Kiwi_Landing_Page_Gallery_Service keeps valid entries when discov
 
     try {
         kiwi_write_landing_page_fixture($project_root, 'lp2-fr');
-        kiwi_write_landing_page_fixture($project_root, 'lp3-fr', [], false);
+        $incomplete_folder = kiwi_write_landing_page_fixture($project_root, 'lp3-fr');
+        unlink($incomplete_folder . '/integration.php');
 
         $config = new Kiwi_Test_Runtime_Config(
             $project_root . DIRECTORY_SEPARATOR . 'landing-pages'
@@ -5733,7 +5791,7 @@ kiwi_run_test('Kiwi_Landing_Page_Gallery_Service keeps valid entries when discov
         kiwi_assert_same(1, $gallery_data['count'] ?? 0, 'Expected invalid folders to be skipped while valid pages remain renderable.');
         kiwi_assert_true(!empty($gallery_data['errors']), 'Expected gallery data to surface filesystem discovery warnings.');
         kiwi_assert_contains(
-            'Landing page "lp3-fr" is missing styles.css.',
+            'Landing page "FR/MyJoyplay/lp3-fr" is missing integration.php.',
             implode("\n", $gallery_data['errors']),
             'Expected gallery warnings to include missing-file diagnostics from discovery.'
         );
@@ -5751,17 +5809,17 @@ kiwi_run_test('Kiwi_Landing_Pages_Gallery_Shortcode renders preview cards and UR
         $_SERVER['HTTP_HOST'] = 'backend.example.test';
         $_SERVER['HTTPS'] = 'on';
 
-        kiwi_write_landing_page_fixture($project_root, 'lp2-fr', [
+        $folder_path = kiwi_write_landing_page_fixture($project_root, 'lp2-fr', [
             'hostnames' => ['frlp2.joy-play.com'],
             'backend_path' => '/lp/fr/myjoyplay',
             'service_key' => 'nth_fr_one_off_jplay',
         ]);
         kiwi_write_file(
-            $project_root . DIRECTORY_SEPARATOR . 'landing-pages' . DIRECTORY_SEPARATOR . 'lp2-fr' . DIRECTORY_SEPARATOR . 'index.html',
+            $folder_path . '/index.html',
             "<!doctype html>\n<html><head><link rel=\"preload\" as=\"image\" href=\"./FR-Joyplay_LandingPage_Overview_Collage_420.png\" imagesrcset=\"./FR-Joyplay_LandingPage_Overview_Collage_360.png 360w, ./FR-Joyplay_LandingPage_Overview_Collage_420.png 420w\"><link rel=\"stylesheet\" href=\"./styles.css\"></head><body><img src=\"./FR-Joyplay_LandingPage_Overview_Collage.png\" srcset=\"./FR-Joyplay_LandingPage_Overview_Collage_360.png 360w, ./FR-Joyplay_LandingPage_Overview_Collage_420.png 420w\" alt=\"Joyplay\">LP</body></html>\n"
         );
         kiwi_write_file(
-            $project_root . DIRECTORY_SEPARATOR . 'landing-pages' . DIRECTORY_SEPARATOR . 'lp2-fr' . DIRECTORY_SEPARATOR . 'styles.css',
+            $folder_path . '/styles.css',
             "body { font-family: Arial, sans-serif; }\n.hero { background-image: url('./preview-bg.png'); }\n"
         );
 
@@ -6141,6 +6199,8 @@ kiwi_run_test('Kiwi_Landing_Page_Router resolves active filesystem landing varia
     );
 
     $expected_routes = [
+        'lp2-fr' => '/lp/fr/myjoyplay',
+        'lp3-fr' => '/lp/fr/myjoyplay3',
         'lp4-fr' => '/lp/fr/myjoyplay4',
         'lp5-fr' => '/lp/fr/myjoyplay5',
         'lp5-fr-v2' => '/lp/fr/myjoyplay5v2',
@@ -6166,6 +6226,13 @@ kiwi_run_test('Kiwi_Landing_Page_Router resolves active filesystem landing varia
     $dedicated_host_match = $router->resolve_request('frlp2.joy-play.com', '/');
 
     kiwi_assert_same('lp5-fr', $dedicated_host_match['landing_key'] ?? '', 'Expected lp5-fr dedicated host routing to resolve.');
+    $shared_host_match = $router->resolve_request('your.joy-play.com', '/');
+    kiwi_assert_same('lp2-fr', $shared_host_match['landing_key'] ?? '', 'Expected the default page for the shared host to stay the same.');
+    kiwi_assert_same(
+        null,
+        $router->resolve_request('backend.kiwimobile.de', '/lp/fr/myjoyplay4-img-preload-responsive-test'),
+        'Expected the retired Preload path to be unhandled by the landing page router.'
+    );
 });
 
 kiwi_run_test('Kiwi_Landing_Page_Router inlines readable filesystem styles and removes stylesheet link', function (): void {
@@ -6257,6 +6324,56 @@ kiwi_run_test('Kiwi_Landing_Page_Router falls back to external stylesheet link w
         $output_without_link,
         'Expected fallback CSS handling to insert the external stylesheet link when source HTML has none.'
     );
+});
+
+kiwi_run_test('A rendered landing page links non-inline CSS from its actual nested folder', function (): void {
+    $project_root = kiwi_create_temp_directory('kiwi_lp_stylesheet_link');
+
+    try {
+        $folder_path = kiwi_write_landing_page_fixture($project_root, 'lp2-fr', parent_folder: 'AT/Other offer');
+        kiwi_write_file($folder_path . '/styles.css', " \n");
+        $script = <<<'PHP'
+putenv('KIWI_TEST_FILTER=__landing_stylesheet_render_child__');
+require $argv[1];
+
+define('KIWI_LANDING_PAGES_ROOT', $argv[2]);
+$wpdb = new class {
+    public $prefix = 'wp_';
+
+    public function insert(string $table, array $data, array $formats): int
+    {
+        return 1;
+    }
+};
+$_SERVER['HTTP_HOST'] = 'backend.example.test';
+$_SERVER['REQUEST_URI'] = '/lp/fr/myjoyplay';
+$_SERVER['REMOTE_ADDR'] = '192.0.2.1';
+$router = new Kiwi_Landing_Page_Router(new Kiwi_Config(), new Kiwi_Landing_Page_Session_Repository(), 'https://backend.example.test/plugin/');
+$router->maybe_render_current_request();
+exit(1);
+PHP;
+        $process = proc_open(
+            [PHP_BINARY, '-r', $script, __FILE__, $project_root . '/landing-pages'],
+            [['pipe', 'r'], ['pipe', 'w'], ['pipe', 'w']],
+            $pipes
+        );
+        kiwi_assert_true(is_resource($process), 'Expected to start a separate landing page request.');
+        fclose($pipes[0]);
+        $html = stream_get_contents($pipes[1]);
+        $errors = stream_get_contents($pipes[2]);
+        fclose($pipes[1]);
+        fclose($pipes[2]);
+
+        kiwi_assert_same(0, proc_close($process), 'Expected the original path to render with the configured filesystem root. ' . $errors);
+        kiwi_assert_same('', $errors, 'Expected clean request rendering.');
+        kiwi_assert_contains(
+            'href="https://backend.example.test/plugin/landing-pages/AT/Other%20offer/lp2-fr/styles.css"',
+            $html,
+            'Expected the fallback link to use the actual country and offer folders with URL encoding.'
+        );
+    } finally {
+        kiwi_remove_directory($project_root);
+    }
 });
 
 kiwi_run_test('Kiwi_Landing_Page_Router rewrites local filesystem asset paths to default landing-page asset URL', function (): void {
@@ -6362,7 +6479,7 @@ kiwi_run_test('Landing favicon renderer uses the media base and preserves all ot
     kiwi_assert_same($body_only, $apply->invoke($router, $body_only, ['favicon' => 'favicons/a.png'], 'https://assets.example.test/'), 'Expected malformed headless HTML to remain nonblocking.');
 });
 
-kiwi_run_test('Landing favicon assignments match all eight approved pages and shared designs', function (): void {
+kiwi_run_test('Landing favicon assignments match all seven active pages and shared designs', function (): void {
     $root = dirname(__DIR__);
     $registry = new Kiwi_Landing_Page_Registry($root . '/landing-pages', $root);
     $pages = $registry->get_registry();
@@ -6370,7 +6487,6 @@ kiwi_run_test('Landing favicon assignments match all eight approved pages and sh
         'lp2-fr' => 'favicons/lp2-fr/favicon-v1.png',
         'lp3-fr' => 'favicons/lp2-fr/favicon-v1.png',
         'lp4-fr' => 'favicons/lp4-fr/favicon-v1.png',
-        'lp4-fr-img-preload-responsive-test' => 'favicons/lp4-fr/favicon-v1.png',
         'lp5-fr' => 'favicons/lp5-fr/favicon-v4.png',
         'lp5-fr-v2' => 'favicons/lp5-fr/favicon-v4.png',
         'lp6-fr' => 'favicons/lp6-fr/favicon-v1.png',
@@ -6380,7 +6496,7 @@ kiwi_run_test('Landing favicon assignments match all eight approved pages and sh
     $apply = new ReflectionMethod(Kiwi_Landing_Page_Router::class, 'apply_filesystem_favicon');
 
     kiwi_assert_same([], $registry->get_errors(), 'Expected the actual configured pages to validate.');
-    kiwi_assert_same(count($expected), count($pages), 'Expected all eight actual landing pages.');
+    kiwi_assert_same(array_keys($expected), array_keys($pages), 'Expected exactly the seven active landing pages.');
 
     foreach ($expected as $key => $favicon) {
         kiwi_assert_same($favicon, $pages[$key]['favicon'], 'Expected approved favicon assignment for ' . $key);

@@ -316,8 +316,8 @@ This integration document may be referenced by multiple landing-page folders.
 
 Examples:
 
-- `/landing-pages/lp2-fr/integration.php`
-- `/landing-pages/lp5-fr/integration.php`
+- `/landing-pages/FR/MyJoyplay/lp2-fr/integration.php`
+- `/landing-pages/FR/MyJoyplay/lp5-fr/integration.php`
 
 Both may reference this file through the landing-page metadata, for example:
 

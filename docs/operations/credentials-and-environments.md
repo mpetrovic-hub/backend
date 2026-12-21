@@ -103,7 +103,7 @@ The proposal should state:
 
 For landing pages specifically:
 
-- create `landing-pages/lp<version>-<country>/`
+- create the page folder under `landing-pages/<country>/<offer>/` using the [landing-page folder contract](../architecture/landing-page-architecture.md#landing-page-folder-contract)
 - provide `integration.php`, `index.html`, and `styles.css`
 - link `documentation` to the relevant integration doc
 - use `KIWI_LANDING_PAGES_ROOT` only when the deployment needs a non-default filesystem root

@@ -24,7 +24,8 @@ Landing pages are discovered from `landing-pages/` and resolved by request path 
 
 Each page folder must follow the filesystem contract:
 
-- folder format: `lp<version>-<country>`; optional test/variant suffixes can be appended as `lp<version>-<country>-<variant>`
+- page folder under `landing-pages/<country>/<offer>/`, for example `landing-pages/FR/MyJoyplay/lp2-fr/`
+- page key in the form `lp<version>-<country>` or `lp<version>-<country>-<variant>`
 - required files: `index.html`, `styles.css`, `integration.php`
 - `integration.php` links page routing to service/flow/provider docs
 - default media asset folder: `https://backend.kiwimobile.de/wp-content/uploads/assets/`
@@ -61,7 +62,7 @@ At runtime, the router:
 
 For filesystem HTML and CSS, local media references such as `./hero.png` are rewritten to the configured asset base. This applies to direct HTML `src`/`href`, CSS `url(...)`, and local responsive candidates in `srcset` or `imagesrcset`. External, protocol-relative, `data:`, and root-relative `/...` candidates keep their original browser semantics.
 
-When readable, `styles.css` is inlined into the rendered HTML and the external stylesheet link is suppressed. If it cannot be read, the router falls back to the external stylesheet URL from the landing-page folder.
+The renderer inlines readable, nonempty `styles.css`. When inlining is unavailable, the browser loads `<plugin-base-url>/landing-pages/<country>/<offer>/<page>/styles.css` using the actual folder names. With `KIWI_LANDING_PAGES_ROOT` configured, verify that this public URL serves the stylesheet from the configured root.
 
 Landing engagement telemetry and KPI details are documented in `landing-funnel-analytics.md`.
 
@@ -152,22 +153,23 @@ Analytics-specific checks live in `landing-funnel-analytics.md`; retention check
 
 ## Filesystem-only loading and rollback
 
-Landing pages are discovered only from validated folders under `landing-pages/*`. The registry cannot be disabled through configuration, and the router has no alternate template-loading path.
+The registry discovers validated page folders at `landing-pages/<country>/<offer>/<page>/`. Deploy the application code and its landing-page folders together from one revision. If code and folders are out of sync, redeploy the complete intended revision.
 
 ### Deployment verification
 
-1. Open active filesystem landing routes including `lp4-fr`, `lp5-fr`, `lp5-fr-v2`, `lp6-fr`, and `lp6-fr-v2` through their backend paths.
-2. Verify any public hostname plus backend-path routing used in production.
-3. Confirm CTA output, SMS target/body, price disclosure, and local asset rendering.
-4. Check WordPress debug logs for missing landing keys, unreadable filesystem files, warnings, or errors.
+1. Check the installed revision and the active landing-page root. Verify that the seven MyJoyplay page folders are under `FR/MyJoyplay/` and the retired Preload test folder is absent.
+2. Open all seven landing pages at their backend paths and configured public hostnames. Confirm that the former `/lp/fr/myjoyplay4-img-preload-responsive-test` path returns the usual missing-page response.
+3. Check all seven gallery cards and their previews. Open the public stylesheet URL to verify the mapping to the actual folder.
+4. Confirm CTA output, SMS target/body, price disclosure, and local asset rendering.
+5. Check WordPress debug logs for missing landing keys, unreadable filesystem files, warnings, or errors.
 
 ### Rollback
 
-There is no configuration switch for an alternate loader. If a deployment introduces a loader or renderer regression, deploy the previous application version, then correct the filesystem folder or registry code before redeploying.
+If a deployment introduces a loader or renderer regression, manually redeploy the previous GitHub revision with its corresponding page folders using the normal deployment procedure.
 
 ### Adding a landing route
 
-1. Create filesystem folder `landing-pages/lp<version>-<country>/`.
+1. Create the page folder under `landing-pages/<country>/<offer>/`.
 2. Add `index.html`, `styles.css`, `integration.php`.
 3. Set routing metadata in `integration.php` (`backend_path`, optional `hostnames`/`dedicated_path`).
 4. Run registry and router tests.

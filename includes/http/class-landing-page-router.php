@@ -213,9 +213,10 @@ class Kiwi_Landing_Page_Router
             (string) ($landing_page['cta_href'] ?? '#')
         );
 
-        $landing_folder_asset_base_url = $this->plugin_base_url . 'landing-pages/' . rawurlencode($landing_key) . '/';
+        $folder_segments = explode('/', $landing_page['relative_folder_path']);
         $asset_base_url = $this->resolve_filesystem_asset_base_url($landing_page, $landing_key);
-        $css_url = $landing_folder_asset_base_url . 'styles.css';
+        $css_url = $this->plugin_base_url . 'landing-pages/'
+            . implode('/', array_map('rawurlencode', $folder_segments)) . '/styles.css';
         $html = $this->apply_filesystem_stylesheet($html, $styles_path, $asset_base_url, $css_url);
         $html = $this->replace_local_asset_paths($html, $asset_base_url);
         $html = $this->apply_filesystem_favicon($html, $landing_page, $asset_base_url);

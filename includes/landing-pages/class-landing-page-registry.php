@@ -10,6 +10,7 @@ class Kiwi_Landing_Page_Registry
     private $project_root;
     private $registry = [];
     private $errors = [];
+    private $warnings = [];
     private $loaded = false;
 
     public function __construct(string $landing_pages_root, string $project_root)
@@ -30,6 +31,13 @@ class Kiwi_Landing_Page_Registry
         $this->load_if_needed();
 
         return $this->errors;
+    }
+
+    public function get_warnings(): array
+    {
+        $this->load_if_needed();
+
+        return $this->warnings;
     }
 
     public function get_by_key(string $key): ?array
@@ -86,44 +94,62 @@ class Kiwi_Landing_Page_Registry
             return;
         }
 
-        $entries = scandir($this->landing_pages_root);
+        $folder_paths_by_key = [];
+        foreach ($this->scan_subdirectories($this->landing_pages_root) as $country_folder) {
+            if (!$this->is_valid_country_code($country_folder)) {
+                continue;
+            }
 
-        if (!is_array($entries)) {
-            $this->errors[] = sprintf(
-                'Landing pages root "%s" could not be scanned.',
-                $this->landing_pages_root
-            );
-
-            return;
+            $country_path = $this->landing_pages_root . DIRECTORY_SEPARATOR . $country_folder;
+            foreach ($this->scan_subdirectories($country_path) as $offer_folder) {
+                $offer_path = $country_path . DIRECTORY_SEPARATOR . $offer_folder;
+                foreach ($this->scan_subdirectories($offer_path) as $page_folder) {
+                    $relative_folder_path = $country_folder . '/' . $offer_folder . '/' . $page_folder;
+                    if (!$this->is_valid_folder_name($page_folder)) {
+                        $this->errors[] = sprintf(
+                            'Landing page folder "%s" does not match naming format "lp<version>-<country>" or "lp<version>-<country>-<variant>".',
+                            $relative_folder_path
+                        );
+                        continue;
+                    }
+                    $folder_paths_by_key[$page_folder][] = $relative_folder_path;
+                }
+            }
         }
 
-        sort($entries, SORT_STRING);
-
-        foreach ($entries as $entry) {
-            if ($entry === '.' || $entry === '..') {
-                continue;
-            }
-
-            $entry_path = $this->landing_pages_root . DIRECTORY_SEPARATOR . $entry;
-
-            if (!is_dir($entry_path)) {
-                continue;
-            }
-
-            if (!$this->is_valid_folder_name($entry)) {
+        // Preserve the key order used by route matching for shared hostnames.
+        ksort($folder_paths_by_key, SORT_STRING);
+        foreach ($folder_paths_by_key as $page_key => $folder_paths) {
+            if (count($folder_paths) > 1) {
                 $this->errors[] = sprintf(
-                    'Landing page folder "%s" does not match naming format "lp<version>-<country>" or "lp<version>-<country>-<variant>".',
-                    $entry
+                    'Duplicate landing page key "%s" in folders: %s.',
+                    $page_key,
+                    implode(', ', $folder_paths)
                 );
                 continue;
             }
 
-            $this->load_landing_page($entry, $entry_path);
+            $this->load_landing_page($page_key, $folder_paths[0]);
         }
     }
 
-    private function load_landing_page(string $folder_name, string $folder_path): void
+    private function scan_subdirectories(string $path): array
     {
+        $entries = @scandir($path);
+        if (!is_array($entries)) {
+            $this->errors[] = sprintf('Landing page directory "%s" could not be scanned.', $path);
+            return [];
+        }
+
+        return array_filter($entries, static function (string $entry) use ($path): bool {
+            return $entry !== '.' && $entry !== '..' && is_dir($path . DIRECTORY_SEPARATOR . $entry);
+        });
+    }
+
+    private function load_landing_page(string $folder_name, string $relative_folder_path): void
+    {
+        $folder_path = $this->landing_pages_root . DIRECTORY_SEPARATOR
+            . str_replace('/', DIRECTORY_SEPARATOR, $relative_folder_path);
         $required_files = [
             'index.html',
             'styles.css',
@@ -136,7 +162,7 @@ class Kiwi_Landing_Page_Registry
             if (!is_file($required_file_path)) {
                 $this->errors[] = sprintf(
                     'Landing page "%s" is missing %s.',
-                    $folder_name,
+                    $relative_folder_path,
                     $required_file
                 );
                 return;
@@ -149,7 +175,7 @@ class Kiwi_Landing_Page_Registry
         if (!is_array($metadata)) {
             $this->errors[] = sprintf(
                 'Landing page "%s" integration.php must return an array.',
-                $folder_name
+                $relative_folder_path
             );
             return;
         }
@@ -158,7 +184,7 @@ class Kiwi_Landing_Page_Registry
             if (!array_key_exists($required_field, $metadata)) {
                 $this->errors[] = sprintf(
                     'Landing page "%s" is missing required field "%s".',
-                    $folder_name,
+                    $relative_folder_path,
                     $required_field
                 );
                 return;
@@ -169,7 +195,7 @@ class Kiwi_Landing_Page_Registry
         if ($key !== $folder_name) {
             $this->errors[] = sprintf(
                 'Landing page "%s" has key mismatch: expected "%s", got "%s".',
-                $folder_name,
+                $relative_folder_path,
                 $folder_name,
                 $key
             );
@@ -177,10 +203,10 @@ class Kiwi_Landing_Page_Registry
         }
 
         $country = trim((string) $metadata['country']);
-        if (!preg_match('/^[A-Z]{2,3}$/', $country)) {
+        if (!$this->is_valid_country_code($country)) {
             $this->errors[] = sprintf(
                 'Landing page "%s" has invalid country "%s". Country must be uppercase (for example "FR").',
-                $folder_name,
+                $relative_folder_path,
                 $country
             );
             return;
@@ -190,7 +216,7 @@ class Kiwi_Landing_Page_Registry
         if ($flow === '') {
             $this->errors[] = sprintf(
                 'Landing page "%s" has empty flow field.',
-                $folder_name
+                $relative_folder_path
             );
             return;
         }
@@ -199,7 +225,7 @@ class Kiwi_Landing_Page_Registry
         if ($provider === '') {
             $this->errors[] = sprintf(
                 'Landing page "%s" has empty provider field.',
-                $folder_name
+                $relative_folder_path
             );
             return;
         }
@@ -207,18 +233,27 @@ class Kiwi_Landing_Page_Registry
         if (array_key_exists('active', $metadata) && !is_bool($metadata['active'])) {
             $this->errors[] = sprintf(
                 'Landing page "%s" has invalid "active" value. Expected boolean.',
-                $folder_name
+                $relative_folder_path
             );
             return;
         }
 
         $documentation_path = $this->normalize_documentation_path(
             (string) $metadata['documentation'],
-            $folder_name
+            $relative_folder_path
         );
 
         if ($documentation_path === null) {
             return;
+        }
+
+        $country_folder = explode('/', $relative_folder_path, 2)[0];
+        if ($country_folder !== $country) {
+            $this->warnings[] = sprintf(
+                'Landing page "%s" is in the wrong country folder. Expected "%s" from integration.php.',
+                $relative_folder_path,
+                $country
+            );
         }
 
         $normalized = $metadata;
@@ -240,20 +275,21 @@ class Kiwi_Landing_Page_Registry
         $normalized['render_mode'] = 'filesystem';
         $normalized['folder_name'] = $folder_name;
         $normalized['folder_path'] = $folder_path;
+        $normalized['relative_folder_path'] = $relative_folder_path;
         $normalized['index_path'] = $folder_path . DIRECTORY_SEPARATOR . 'index.html';
         $normalized['styles_path'] = $folder_path . DIRECTORY_SEPARATOR . 'styles.css';
 
         $this->registry[$folder_name] = $normalized;
     }
 
-    private function normalize_documentation_path(string $documentation, string $folder_name): ?array
+    private function normalize_documentation_path(string $documentation, string $relative_folder_path): ?array
     {
         $documentation = trim($documentation);
 
         if ($documentation === '') {
             $this->errors[] = sprintf(
                 'Landing page "%s" has empty documentation field.',
-                $folder_name
+                $relative_folder_path
             );
             return null;
         }
@@ -261,7 +297,7 @@ class Kiwi_Landing_Page_Registry
         if (strpos($documentation, '..') !== false) {
             $this->errors[] = sprintf(
                 'Landing page "%s" has invalid documentation path "%s". Relative traversal is not allowed.',
-                $folder_name,
+                $relative_folder_path,
                 $documentation
             );
             return null;
@@ -274,7 +310,7 @@ class Kiwi_Landing_Page_Registry
         } elseif (strpos($documentation, '/integrations/') !== 0) {
             $this->errors[] = sprintf(
                 'Landing page "%s" has invalid documentation path "%s". It must point under /integrations.',
-                $folder_name,
+                $relative_folder_path,
                 $documentation
             );
             return null;
@@ -292,7 +328,7 @@ class Kiwi_Landing_Page_Registry
         if (!is_file($absolute_doc_path)) {
             $this->errors[] = sprintf(
                 'Landing page "%s" documentation file was not found at "%s".',
-                $folder_name,
+                $relative_folder_path,
                 $absolute_doc_path
             );
             return null;
@@ -344,6 +380,11 @@ class Kiwi_Landing_Page_Registry
         }
 
         return array_values(array_unique($normalized));
+    }
+
+    private function is_valid_country_code(string $country): bool
+    {
+        return preg_match('/\A[A-Z]{2,3}\z/', $country) === 1;
     }
 
     private function is_valid_folder_name(string $folder_name): bool
