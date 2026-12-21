@@ -85,19 +85,13 @@ The folder-per-landing-page model keeps those concerns local so each landing pag
   ...
 
 /landing-pages
-  /lp2-fr
-    index.html
-    styles.css
-    integration.php
-    README.md              # optional, human notes only
-  /lp14-at
-    index.html
-    styles.css
-    integration.php
-  /lp17-gr
-    index.html
-    styles.css
-    integration.php
+  /FR
+    /MyJoyplay
+      /lp2-fr
+        index.html
+        styles.css
+        integration.php
+        README.md          # optional, human notes only
 ```
 
 ### Notes
@@ -111,7 +105,7 @@ The folder-per-landing-page model keeps those concerns local so each landing pag
 
 ## Landing-Page Folder Contract
 
-Each landing page must live in its own folder under `/landing-pages`.
+Each landing page lives under `/landing-pages/<country>/<offer>/<page>/`. The country folder uses an uppercase country code such as `FR`. The offer folder uses a readable offer name such as `MyJoyplay`. The final folder identifies the page. `integration.php` supplies the configured country, service and flow.
 
 ### Required files
 
@@ -267,7 +261,7 @@ Landing pages must be discovered by scanning the `/landing-pages` directory.
 
 A folder qualifies as a landing page only if:
 
-- it is a direct child of `/landing-pages`
+- it is directly inside an offer folder below an uppercase country folder
 - it matches the folder naming convention
 - it contains all required files
 - its metadata passes validation
@@ -276,8 +270,8 @@ A folder qualifies as a landing page only if:
 
 The loader should:
 
-1. scan `/landing-pages`
-2. inspect each candidate folder
+1. scan country folders and their offer folders under `/landing-pages`
+2. collect page folders within each offer and exclude every folder whose page key occurs more than once
 3. validate required files
 4. load `integration.php`
 5. normalize metadata
@@ -289,7 +283,7 @@ The loader should:
 
 ### Failure behavior
 
-Invalid landing pages should fail loudly in development and fail clearly in logs or diagnostics in production.
+Invalid landing pages fail loudly in debug mode. During normal operation the registry skips them and records diagnostics for the gallery and PHP log. A repeated page key lists every affected folder, even when the public paths match. A valid page in a different country folder uses the country from `integration.php` and appears in the gallery with a warning that names the folder and the expected country.
 
 Recommended behavior:
 
@@ -297,11 +291,7 @@ Recommended behavior:
 - record exactly why discovery failed
 - make the error actionable for developers
 
-Example failure messages:
-
-- `Landing page "lp2-fr" is missing integration.php`
-- `Landing page "lp14-at" has key mismatch: expected "lp14-at", got "lp15-at"`
-- `Landing page "lp17-gr" is missing required field "flow"`
+The diagnostics include the path relative to the landing-page root, such as `FR/MyJoyplay/lp2-fr`.
 
 ---
 
@@ -386,8 +376,8 @@ Multiple landing pages may point to the same integration document.
 
 Example:
 
-- `/landing-pages/lp2-fr/integration.php`
-- `/landing-pages/lp5-fr/integration.php`
+- `/landing-pages/FR/MyJoyplay/lp2-fr/integration.php`
+- `/landing-pages/FR/MyJoyplay/lp5-fr/integration.php`
 
 Both may reference:
 
@@ -465,14 +455,14 @@ Filesystem discovery cannot be disabled through a feature flag, and there is no 
 
 ### Compatibility rule
 
-All landing pages must be created as folders under `/landing-pages`. Deploying the previous application version is the rollback path for loader regressions.
+The loader uses the country, offer and page hierarchy. Deploy the previous application version with its corresponding landing-page folders to roll back.
 
 ---
 
 ## Example Landing Page
 
 ```text
-/landing-pages/lp2-fr
+/landing-pages/FR/MyJoyplay/lp2-fr
   index.html
   styles.css
   integration.php
@@ -590,7 +580,7 @@ Tests should focus on:
 
 ### Prefer convention over registration
 
-A valid folder under `/landing-pages` should be enough to make a landing page discoverable.
+A valid page folder at the country and offer location makes the landing page discoverable.
 
 ### Keep page-local concerns local
 

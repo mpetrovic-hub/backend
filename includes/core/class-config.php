@@ -213,8 +213,9 @@ class Kiwi_Config
         );
 
         $this->landing_pages_cache = $registry->get_registry();
-        $this->landing_page_registry_errors = $registry->get_errors();
-        $this->handle_landing_page_registry_errors($this->landing_page_registry_errors);
+        $errors = $registry->get_errors();
+        $this->landing_page_registry_errors = array_merge($errors, $registry->get_warnings());
+        $this->handle_landing_page_registry_errors($errors);
 
         return $this->landing_pages_cache;
     }
