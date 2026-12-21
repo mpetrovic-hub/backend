@@ -1,4 +1,5 @@
 output/
 sites/
+.playwright-cli/
 graphify-out/memory/
 graphify-out/reflections/

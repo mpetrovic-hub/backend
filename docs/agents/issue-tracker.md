@@ -8,6 +8,21 @@ zugeordnet: `gh project item-add 3 --owner mpetrovic-hub --url <issue-url>`.
 Die Labels `wayfinder:*` und `ready-for-agent` werden nur für Issues dieses
 Flows in Projekt #3 verwendet. GitHub-Labels selbst gelten im ganzen Repo.
 
+## Chatnamen
+
+Wenn ein Skill einen Codex-Chat für die Arbeit an Issues benennt, beginnt der
+Chatname direkt mit der ersten bestätigten `#Nummer`. Trenne mehrere Nummern
+mit ` / ` und die Bezeichnung mit `: `, etwa `#123 / #456: Bezeichnung`.
+Bei einer einzelnen Nummer lautet der Chatname `#123: Bezeichnung`.
+Für Folgechats derselben Runde übernimm das Thema des Wayfinders wortgetreu.
+Im zugehörigen Wayfinder-Chat steht es zwischen der Nummernfolge mit `: ` und
+dem abschließenden ` - Wayfinder`. Fehlt dieser Chatname, verwende die
+Bezeichnung nach der Phasenangabe im Titel der zugehörigen Wayfinder-Map.
+Bei ausdrücklich übersprungenem Wayfinder gilt die Bezeichnung der aktuellen Spec.
+Für die Nach-Deployment-Übergabe verwende `#<aktuelles Init> / #<Checkliste>: <Thema> - Nach-Deployment`.
+So folgt auf `#244: LP-Ordner nach Land und Service - Wayfinder` der Chat
+`#244 / #250: LP-Ordner nach Land und Service - Nach-Deployment`.
+
 ## Issue-Titel und Labels
 
 | Issue | Titel | Label beim Anlegen |
@@ -42,28 +57,35 @@ Arbeit am selben Issue fort.
 
 ## Verschachtelte Issues
 
-Ordne bei einem untergeordneten Init jede Phase der entsprechenden Phase
-des übergeordneten Vorhabens zu. Prüfe dazu die verlinkten Init-Issues
-und die tatsächlichen GitHub-Beziehungen. Die Nummer im Link identifiziert
-das jeweilige Issue. Die Nummern im Titel identifizieren die Init-Issues.
+Das Init bündelt die Arbeit für sein Ziel. Beim Anlegen eines neuen Issues
+gilt für die native GitHub-Beziehung:
 
-| Phase | Übergeordnetes Issue | Direktes Unterissue | Dessen eigene Unterissues |
-|---|---|---|---|
-| Init | [#74](https://github.com/mpetrovic-hub/backend/issues/74) | [#221](https://github.com/mpetrovic-hub/backend/issues/221) | Weitere untergeordnete Inits, falls vorhanden |
-| Wayfinder | [#176](https://github.com/mpetrovic-hub/backend/issues/176) | [#222](https://github.com/mpetrovic-hub/backend/issues/222) | Entscheidungen #223–#226 |
-| Spec | [#183](https://github.com/mpetrovic-hub/backend/issues/183) | [#227](https://github.com/mpetrovic-hub/backend/issues/227) | Umsetzung #228–#232 und Checkliste #233 |
+| Neues Issue | Direktes Eltern-Issue |
+|---|---|
+| Untergeordnetes Init | Das übergeordnete Init |
+| Wayfinder-Map | Das aktuelle Init |
+| Spec | Das aktuelle Init, auch bei einer Runde ohne Wayfinder-Map |
+| Entscheidungsfrage | Die Wayfinder-Map dieser Runde |
+| Umsetzungsticket oder Nach-Deployment-Checkliste | Die Spec dieser Runde |
 
-Verknüpfe die Issues in GitHub als Sub-Issues. Prüfe vorab den bisherigen
-Parent und nach dem Speichern beide Richtungen sowie die bisherigen Kinder.
-Eine bereits richtige Beziehung bleibt bestehen. Bei mehreren möglichen
-Zuordnungen, abweichenden Titeln oder einem widersprüchlichen Parent vor
-dem Anlegen oder Umhängen die konkrete Zuordnung klären. Übersprungene
-Phasen bleiben ausgelassen. Als Ersatz keine fremde Map oder Spec zuordnen.
+Map und Spec derselben Runde sind Geschwister. Verlinke in ihren Texten das
+aktuelle Init sowie in der Spec die zugehörige Map, sofern vorhanden. Bezüge
+zu früheren Maps oder Specs können als fachliche Links im Text stehen.
+Übersprungene Phasen bleiben ausgelassen. Blockaden werden unabhängig von
+dieser Zuordnung gepflegt.
 
-Eine untergeordnete Map hat ihre eigenen Entscheidungen. Eine untergeordnete
-Spec hat ihre eigenen Umsetzungstickets und ihre eigene Checkliste.
-Wähle die Arbeit einer Runde nach den Rollen ihrer direkten Unterissues
-aus. Die Unterordnung allein erzeugt keine Blockade.
+Prüfe für neue Issues den Parent anhand der tatsächlichen Issue-URL und
+nach dem Verknüpfen die Beziehung in beiden Richtungen. Bei einem
+unterbrochenen Anlegevorgang setze am bereits erzeugten Issue fort.
+Bei mehreren Runden unter einem Init identifizieren die Links die konkrete
+Map und Spec. Bleibt die Zuordnung unklar, frage vor dem Schreiben nach.
+
+Bestehende Issues behalten ihre Hierarchie. Ältere Maps und Specs können
+ohne Parent oder unter einer anderen Map bzw. Spec liegen. Ermittle ihre
+Runde anhand der vorhandenen Init-, Map- und Spec-Verweise. Ein neuer
+Arbeitsschritt ist kein Anlass, ältere Issues umzuhängen. Wähle für eine
+Map nur deren eigene Entscheidungsfragen und für eine Spec nur deren eigene
+Umsetzungstickets und Checkliste aus.
 
 ## PR-Titel für `implement-spec`
 
@@ -75,7 +97,7 @@ Für neue und bestehende Pull Requests gilt das Format
 - Der Text ist die unveränderte Bezeichnung des aktuellen Init nach `Init: `.
   Bei einem eigenständigen Init stammen Nummer und Text aus demselben Issue.
 
-Für die Umsetzung der Spec #227 unter #183 liefert das oberste Init #74
+Für die Umsetzung der Spec #227 liefert das oberste Init #74
 die erste Nummer und das aktuelle Init #221 die Bezeichnung.
 Der [Pull Request #234](https://github.com/mpetrovic-hub/backend/pull/234) heißt
 `PR #74 / #227: Tägliche SMS-Retention auf Variante 2 umstellen`.
