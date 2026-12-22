@@ -1,17 +1,17 @@
 # Graph Report - kiwi-backend_codex  (2026-12-21)
 
 ## Corpus Check
-- 292 files · ~406,741 words
+- 280 files · ~406,770 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 33 file(s) not represented in the graph (top: .css 11, .example 6, (none) 4)
 
 ## Summary
-- 6147 nodes · 12655 edges · 418 communities (182 shown, 236 thin omitted)
-- Extraction: 92% EXTRACTED · 8% INFERRED · 0% AMBIGUOUS · INFERRED: 996 edges (avg confidence: 0.85)
-- Token cost: unavailable (host-agent usage was not reported to Graphify)
+- 6147 nodes · 12756 edges · 412 communities (180 shown, 232 thin omitted)
+- Extraction: 91% EXTRACTED · 9% INFERRED · 0% AMBIGUOUS · INFERRED: 1097 edges (avg confidence: 0.85)
+- Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `55b37237`
+- Built from commit: `f802b4e3`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -19,21 +19,21 @@
 - kiwi_assert_same
 - run-tests.php
 - Kiwi_Test_Config
-- kiwi_assert_true
+- Kiwi_Test_Wpdb_Landing_Handoff_Event
 - Kiwi_Retention_Sms_Statistics
-- Kiwi_Test_Dimoco_Blacklister_Shortcode
+- Kiwi_Test_Dimoco_Refunder_Shortcode
 - Issue tracker GitHub
 - Kiwi_Config
-- Kiwi_Device_Context_Normalizer
+- Kiwi_Client_Ip_Resolver
 - Kiwi_Retention_Archive_Reader
 - limit-archive-reads.c
 - Kiwi_Landing_Kpi_Rest_Routes
 - FR click-to-SMS landing compliance
 - Database Migrations
-- Kiwi_Sms_Body_Variant_Service
+- Kiwi_Retention_Cleanup_Run_Repository
 - Kiwi_Test_Click_Attribution_Repository
 - Kiwi_Click_Attribution_Repository
-- Kiwi_Test_Premium_Sms_Fraud_Signal_Repository
+- kiwi_assert_true
 - Kiwi_Sms_Body_Variant_Repository
 - Landing Funnel Analytics
 - Kiwi_Traffic_Source_Funnel_Statistics_Repository
@@ -50,8 +50,8 @@
 - Engagement_Test_Config
 - Retention Architecture
 - Kiwi_Retention_Coverage_Gate
-- Kiwi_Test_Landing_Session_Engagement_Repository
-- Kiwi_Test_Retention_Sqlite_Archive_Service
+- Kiwi_Test_Landing_Page_Session_Repository
+- Kiwi_Test_Retention_Cleanup_Run_Repository
 - archive-health status
 - Landing Page Runtime Runbook
 - class-landing-page-router.php
@@ -68,7 +68,7 @@
 - Kiwi_Landing_Session_Engagements_Migration_Service
 - Kiwi_Landing_Funnel_Daily_Tkzone_Summary_Repository
 - Capability Matrix
-- Kiwi_Premium_Sms_Mo_Engagement_Evaluator_Service
+- Kiwi_Landing_Session_Engagement_Repository
 - Kiwi_Retention_Cleanup_Service
 - archive-health-read-brake-integration.py
 - NTH FR one-off integration reference
@@ -76,15 +76,15 @@
 - NTH FR One-off
 - Kiwi_Nth_Fr_One_Off_Service
 - Kiwi_Operational_Event_Service
-- Kiwi_Landing_Session_Engagement_Repository
+- Kiwi_Sms_Body_Variant_Service
 - TODO
 - retention-archive-freshness-tests.php
 - WP_CLI
 - Archive-before-delete receipt safety contract
 - kiwi-retention-archive-health.php
 - Kiwi_Landing_Pages_Gallery_Shortcode
-- Kiwi_Retention_Archive_Health_Controller
-- Kiwi_Test_Landing_Session_Raw_Context_Compaction_Service
+- Kiwi_Retention_Archive_Health_Store
+- Kiwi_Plugin
 - manifest.json
 - AGENTS_backup_before_Matt_Pocock.md
 - AGENTS_backup_before_Update_2026-11-12.md
@@ -93,22 +93,22 @@
 - Kiwi_Retention_Sqlite_Archive_Service
 - Kiwi_Sales_Repository
 - retention-sms-archive-batches-engine.php
-- Kiwi_Retention_Cleanup_Run_Repository
+- Kiwi_Sales_Attribution_Snapshot_Builder
 - Kiwi_Database_Deployment_Service
 - SMS retention validation
 - Kiwi_Retention_Archive_Write_Block
 - Retention Runbook
-- Kiwi_Test_Dimoco_Blacklist_Batch_Service
+- Kiwi_Landing_Handoff_Event_Repository
 - Kiwi_Handoff_Raw_Context_Compaction_Service
-- Kiwi_Retention_Corruption_Safety_Gate_Coordinator
+- Kiwi_Test_Landing_Session_Engagement_Repository
 - Kiwi_Retention_Worker_Support
 - Exclusive non-waiting generation flock
-- Kiwi_Retention_Archive_Health_Store
+- Kiwi_Mysql_Text_Comparison
 - Kiwi_Retention_Sms_Worker_Support
 - Kiwi_Test_Operational_Event_Repository
 - kiwi_retention_settings: registered per-source retention defaults
 - Configuration Reference
-- Kiwi_Nth_Premium_Sms_Normalizer
+- Kiwi_Dimoco_Rest_Routes
 - Kiwi_Premium_Sms_Fraud_Signal_Repository
 - Kiwi_Landing_Page_Variant_Agent
 - sms-assignment-lookup-tests.php
@@ -126,11 +126,11 @@
 - Operations Index
 - Kiwi_Landing_Page_Registry
 - Kiwi_Operational_Event_Repository
-- Kiwi_Client_Ip_Resolver
-- Kiwi_Retention_Archive_Health_Transport
+- Kiwi_Test_Wpdb_Retention_Coverage_Gate
+- current_time
 - handoff-compaction-wp-engine.php
 - archive-health-read-brake-measure.py
-- Landing KPI summary retirement: Issue #241
+- Deployment ordering
 - wp_next_scheduled
 - Kiwi_Msisdn_Normalizer
 - Kiwi_Retention_Archive_Name
@@ -145,16 +145,16 @@
 - Click Attribution and Conversion Postbacks
 - Confirmed unblock requires no open attempt and its own complete read-only integrity_check
 - Actions
-- wp_unslash
+- Kiwi_Nth_Rest_Routes
 - Kiwi_Nth_Sms_Sale_Evidence
 - .__construct
-- Kiwi_Test_Sms_Migration_Wpdb
+- retention-sms-throughput-engine.php
 - Absent TK daily summary requires independently proven complete empty day
-- Kiwi_Dimoco_Callback_Refund_Repository
+- dbDelta
 - Kiwi_Dimoco_Blacklist_Batch_Service
 - Kiwi_Landing_Page_Gallery_Service
 - .__construct
-- Kiwi_Test_Retention_Cleanup_Run_Repository
+- Kiwi_Tracking_Capture_Service
 - Engagement_Test_Run_Repository
 - Tiny Worlds Issue #1: Tracking mit Odin
 - 1. Config-Page für Runtime-/Tracking-Switches
@@ -162,7 +162,7 @@
 - Fixed restricted SSH actions status export result fail before WordPress init
 - Attribution and postbacks
 - Kiwi_Operational_Event_Cleanup_Service
-- Kiwi_Routed_Operator_Lookup_Provider
+- {closure#278}
 - Kiwi_Nth_Client
 - Kiwi_Nth_Flow_Transaction_Repository
 - Kiwi_Dimoco_Refunder_Shortcode
@@ -175,30 +175,31 @@
 - Kiwi_Dimoco_Response_Parser
 - Kiwi_Retention_Table_Growth_Snapshot_Repository
 - Kiwi_Test_Health_State_Wpdb
-- Kiwi_Landing_Session_Engagements_Migration_Command
+- Atomic engagement rename apply
 - Operational Events
 - Controlled VPS service owns only a private archive verification copy
-- Kiwi_Retention_Engagement_Worker
+- Kiwi_Test_Dimoco_Blacklister_Shortcode
 - Premium SMS Fraud Monitoring
 - VPS Endpoint Runbook
 - .header
 - Kiwi_Dimoco_Callback_Operator_Lookup_Repository
-- Kiwi_Retention_Archive_Lock
-- {closure#208}
+- Kiwi_Test_Wpdb_Sms_Body_Variant
+- Kiwi_Test_Plugin_Retention_Cleanup
 - Engagement_Test_Plugin
 - Reusable automatic email notification for open Operational Incidents
 - Kiwi_Retention_Sms_Archive_Publication_Service
 - Kiwi_Landing_Kpi_Summary_Retirement_Service
-- Kiwi_Sms_Body_Variant_Allocation_Version_Migration_Command
+- WP_Error
 - Kiwi_Retention_Recovery_Prototype_Model
 - Shared-media relative-asset resolution
 - Integrations Index
 - Known-Good FR Test Vector (NTH One-off)
 - Runtime Flow Summary
 - codex-task.md
-- Kiwi_Lily_Response_Parser
+- wp_json_encode
 - Kiwi_Nth_Event_Repository
-- {closure#251}
+- Kiwi_Nth_Primary_Cta_Adapter
+- Kiwi_Retention_Sqlite_Archive_Service
 - retention-sms-sale-booking-engine.php
 - Operator lookup (async)
 - Generic action parameters
@@ -207,13 +208,12 @@
 - NTH Index
 - Temporary database-connection warning context diagnostic
 - Landing telemetry, SMS-body variants and analytics refresh
-- Accepted SMS code-reuse statistics limitation
+- tests retention-engagement-tests.php SMS harness
 - Landing-session raw-context compaction
 - Kiwi_Dimoco_Callback_Blacklist_Repository
 - retention-sms-landing-events-engine.php
 - retention-sms-publication-engine.php
 - Configuration UI groups options by operational area and security class
-- Kiwi_Sms_Body_Variant_Allocation_Version_Migration_Service
 - Historical 2026-12-17: Legacy per-landing KPI totals and public KPI report retirement
 - Historical 2026-10-13: Default-off updated_at-based 14-day Engagement retention
 - Architecture Index
@@ -223,8 +223,7 @@
 - Frontend tools auth
 - Premium SMS fraud monitoring
 - .enqueue_script_asset
-- Kiwi_Affiliate_Postback_Dispatcher
-- {closure#255}
+- Source-neutral shared archive with source-owned retention policy
 - WP_CLI
 - Erwartetes Verhalten
 - Design Principles
@@ -249,10 +248,9 @@
 - Authentication and digest
 - NTH callback observability
 - Filesystem-only loading and rollback
-- Kiwi_Landing_Primary_Cta_Resolver
-- Kiwi_Premium_Sms_Completed_Sale_Cooldown_Service
+- get_option
+- Historical 2026-05-22: Durable confirmed-Sale attribution snapshot and legacy fallback
 - Kiwi Backend (mVAS)
-- {closure#19}
 - Local archive-copy read brake measurements
 - PROTOTYPE — Retention-Recovery-Zustandsmodell
 - Historical 2026-04-25: Frontend auth responses send origin and CDN no-cache headers
@@ -273,7 +271,6 @@
 - Enduser return
 - DIMOCO Austria Click/TAN Subscription Flow
 - Kiwi_Test_Lean_Archive_Config
-- {closure#239}
 - Separate NTH submitMessage resultCode and resultText analysis after issue 109
 - retention-recovery-tui.php
 - Historical 2026-04-13: Landing router local asset-path resolution regression fix
@@ -281,7 +278,6 @@
 - Historical 2026-05-07: Codex-control governance submodule introduction
 - Historical 2026-05-08: Stable visible-token FR SMS-body experiment with variant KPI attribution
 - Historical 2026-05-15: Legacy landing fallback disabled by default
-- Historical 2026-05-27: Per-day summary transactions and prior-day carryover refresh
 - Historical 2026-05-29: Shared normalized device brand OS version and browser dimensions
 - Historical 2026-06-08: Pending-MT guard plus completed-sale cooldown replaces blanket MO block
 - Historical 2026-06-29: Canonical direct Handoff join with cross-midnight latest-landing protection
@@ -348,24 +344,24 @@
 2. `kiwi_assert_true()` - 198 edges
 3. `Retention Architecture` - 168 edges
 4. `Changelog` - 136 edges
-5. `Kiwi_Plugin` - 116 edges
-6. `Kiwi_Config` - 113 edges
-7. `Kiwi_Test_Config` - 111 edges
+5. `Kiwi_Test_Config` - 111 edges
+6. `Kiwi_Config` - 104 edges
+7. `Kiwi_Plugin` - 96 edges
 8. `kiwi_assert_contains()` - 75 edges
 9. `Database Migrations` - 70 edges
 10. `Issue tracker GitHub` - 65 edges
 
 ## Surprising Connections (you probably didn't know these)
-- `Configuration page remains future work without runtime-default changes` --semantically_similar_to--> `Single-step approval authorizes only that step`  [INFERRED] [semantically similar]
-  TODO.md → docs/agents/issue-tracker.md
-- `PHP CI must require no live secrets Hostinger connection or real external API` --semantically_similar_to--> `ready-for-agent never grants Production intervention authority`  [INFERRED] [semantically similar]
-  TODO.md → docs/agents/issue-tracker.md
-- `Historical 2026-12-08: SMS retention completion survives final growth-observation failure` --semantically_similar_to--> `Single-step approval authorizes only that step`  [INFERRED] [semantically similar]
-  CHANGELOG.md → docs/agents/issue-tracker.md
-- `Historical 2026-11-27: SMS retention Production dry-run and activation checklist #189` --semantically_similar_to--> `Single-step approval authorizes only that step`  [INFERRED] [semantically similar]
-  CHANGELOG.md → docs/agents/issue-tracker.md
-- `Historical 2026-11-12: Weekly controlled VPS copy verification and independent daily freshness` --semantically_similar_to--> `Single-step approval authorizes only that step`  [INFERRED] [semantically similar]
-  CHANGELOG.md → docs/agents/issue-tracker.md
+- `LP2 FR French customer care` --semantically_similar_to--> `FR MyJoyplay customer-care contract`  [INFERRED] [semantically similar]
+  landing-pages/FR/MyJoyplay/lp2-fr/index.html → docs/integrations/nth/fr/one-off/fr-one-off-nth-api.md
+- `LP3 FR French customer care` --semantically_similar_to--> `FR MyJoyplay customer-care contract`  [INFERRED] [semantically similar]
+  landing-pages/FR/MyJoyplay/lp3-fr/index.html → docs/integrations/nth/fr/one-off/fr-one-off-nth-api.md
+- `LP4 FR French customer care` --semantically_similar_to--> `FR MyJoyplay customer-care contract`  [INFERRED] [semantically similar]
+  landing-pages/FR/MyJoyplay/lp4-fr/index.html → docs/integrations/nth/fr/one-off/fr-one-off-nth-api.md
+- `LP5 FR French customer care` --semantically_similar_to--> `FR MyJoyplay customer-care contract`  [INFERRED] [semantically similar]
+  landing-pages/FR/MyJoyplay/lp5-fr/index.html → docs/integrations/nth/fr/one-off/fr-one-off-nth-api.md
+- `LP5 FR v2 French customer care` --semantically_similar_to--> `FR MyJoyplay customer-care contract`  [INFERRED] [semantically similar]
+  landing-pages/FR/MyJoyplay/lp5-fr-v2/index.html → docs/integrations/nth/fr/one-off/fr-one-off-nth-api.md
 
 ## Import Cycles
 - None detected.
@@ -379,82 +375,66 @@
 - **SMS publication serializes source, inventory and destination generation** — docs_operations_retention_runbook_kiwi_retention_sms_archive_publication_service_publish, docs_operations_retention_runbook_non_waiting_sms_source_lock, docs_operations_retention_runbook_archive_publication_inventory_lock, docs_operations_retention_runbook_exclusive_non_waiting_generation_flock, docs_operations_retention_runbook_private_non_canonical_sms_restoration_staging [EXTRACTED 1.00]
 - **Real WordPress callback lifecycle under private controlled faults** — docs_operations_retention_sms_validation_tests_retention_sms_wordpress_engine_php, docs_operations_retention_sms_validation_guarded_real_wordpress_synthetic_fixture, docs_operations_retention_sms_validation_retention_sms_cron_fault_php_local_mu_plugin, docs_operations_retention_sms_validation_cold_wordpress_cron_continuation_and_verify_sequence, docs_operations_retention_sms_validation_seven_scheduled_trigger_reference_evidence_232 [EXTRACTED 1.00]
 - **Reusable incident notification keeps lifecycle sanitization and producer result isolation together** — todo_reusable_automatic_email_notification_for_open_operational_incidents, todo_email_raised_notifications_throttled_repeated_events_and_optional_resolved_all_clear, todo_incident_email_carries_bounded_sanitized_context_and_stable_correlation_only, todo_email_failure_cannot_change_the_producer_result_or_recurse_into_notifications, todo_stable_correlation_explicit_failure_recovery_and_throttled_raised_repeated_resolved_lifecycle [EXTRACTED 1.00]
-- **Migration-specific artifacts share an external verified deployment boundary** — docs_operations_database_migrations_kpi_summary_retirement, docs_operations_database_migrations_sms_allocation_preparation_122, docs_operations_database_migrations_engagement_rename_96, docs_operations_database_migrations_early_wp_cli_lifecycle, docs_operations_database_migrations_deployment_operator [EXTRACTED 1.00]
 - **Canonical facts jointly form the daily landing funnel** — docs_operations_landing_funnel_analytics_landing_sessions, docs_operations_landing_funnel_analytics_landing_engagements, docs_operations_landing_funnel_analytics_handoff_events, docs_operations_landing_funnel_analytics_sales, docs_operations_landing_funnel_analytics_main_daily_summary [EXTRACTED 1.00]
+- **Migration-specific artifacts share an external verified deployment boundary** — docs_operations_database_migrations_kpi_summary_retirement, docs_operations_database_migrations_sms_allocation_preparation_122, docs_operations_database_migrations_engagement_rename_96, docs_operations_database_migrations_early_wp_cli_lifecycle, docs_operations_database_migrations_deployment_operator [EXTRACTED 1.00]
 
-## Communities (418 total, 236 thin omitted)
+## Communities (412 total, 232 thin omitted)
 
 ### Community 0 - "kiwi_assert_same"
 Cohesion: 0.04
-Nodes (108): Kiwi_Retention_Archive_Check_Supervisor, kiwi_test_corruption_gate(), kiwi_test_health_controller(), {closure#1}(), {closure#10}(), {closure#11}(), {closure#13}(), {closure#14}() (+100 more)
+Nodes (113): Kiwi_Retention_Archive_Check_Supervisor, kiwi_test_corruption_gate(), kiwi_test_health_controller(), {closure#1}(), {closure#10}(), {closure#11}(), {closure#13}(), {closure#14}() (+105 more)
 
 ### Community 1 - "run-tests.php"
 Cohesion: 0.02
-Nodes (49): {closure#117}(), {closure#140}(), {closure#194}(), {closure#206}(), {closure#216}(), {closure#217}(), {closure#218}(), {closure#219}() (+41 more)
+Nodes (78): {closure#3}(), {closure#1}(), {closure#131}(), {closure#132}(), {closure#133}(), {closure#134}(), {closure#135}(), {closure#136}() (+70 more)
 
 ### Community 2 - "Kiwi_Test_Config"
-Cohesion: 0.04
-Nodes (52): {closure#120}(), {closure#121}(), {closure#122}(), {closure#123}(), {closure#124}(), {closure#125}(), {closure#126}(), {closure#127}() (+44 more)
-
-### Community 3 - "kiwi_assert_true"
-Cohesion: 0.04
-Nodes (56): {closure#105}(), {closure#134}(), {closure#135}(), {closure#136}(), {closure#137}(), {closure#138}(), {closure#139}(), {closure#141}() (+48 more)
+Cohesion: 0.05
+Nodes (45): Kiwi_Nth_Premium_Sms_Normalizer, Kiwi_Premium_Sms_Completed_Sale_Cooldown_Service, {closure#120}(), {closure#121}(), {closure#122}(), {closure#123}(), {closure#124}(), {closure#125}() (+37 more)
 
 ### Community 4 - "Kiwi_Retention_Sms_Statistics"
 Cohesion: 0.06
 Nodes (7): Kiwi_Retention_Sms_Archive_Batches, {closure#2}(), {closure#3}(), Kiwi_Retention_Sms_Statistics, Kiwi_Retention_Sms_Worker, {closure#2}(), {closure#4}()
 
-### Community 5 - "Kiwi_Test_Dimoco_Blacklister_Shortcode"
+### Community 5 - "Kiwi_Test_Dimoco_Refunder_Shortcode"
 Cohesion: 0.03
-Nodes (32): {closure#286}(), {closure#287}(), {closure#293}(), {closure#294}(), {closure#295}(), {closure#296}(), {closure#297}(), {closure#298}() (+24 more)
+Nodes (41): {closure#279}(), {closure#286}(), {closure#287}(), {closure#288}(), {closure#289}(), {closure#290}(), {closure#291}(), {closure#292}() (+33 more)
 
 ### Community 6 - "Issue tracker GitHub"
 Cohesion: 0.05
 Nodes (43): Domain docs, Bug Type fixes a concrete defect or specifies its fix, Chatnamen, Decision result comment in child plus reference in Map, Feature Type describes or delivers a new capability, gh CLI from backend repository is the issue operation interface, GitHub issue create view search comment label and explicit close operations, Grundoperationen (+35 more)
 
-### Community 8 - "Kiwi_Device_Context_Normalizer"
-Cohesion: 0.05
-Nodes (5): Kiwi_Device_Model_Brand_Map_Repository, Kiwi_Landing_Page_Session_Repository, Kiwi_Device_Context_Normalizer, Kiwi_Device_Model_Brand_Harvest_Service, Kiwi_Sales_Attribution_Snapshot_Builder
+### Community 8 - "Kiwi_Client_Ip_Resolver"
+Cohesion: 0.07
+Nodes (4): Kiwi_Device_Model_Brand_Map_Repository, Kiwi_Landing_Page_Session_Repository, Kiwi_Client_Ip_Resolver, Kiwi_Device_Context_Normalizer
 
 ### Community 10 - "limit-archive-reads.c"
 Cohesion: 0.06
 Nodes (38): clock_gettime(), clock_nanosleep(), fault(), posix_fadvise(), pread(), pread64(), readlink(), execute() (+30 more)
 
-### Community 11 - "Kiwi_Landing_Kpi_Rest_Routes"
-Cohesion: 0.05
-Nodes (7): Kiwi_Dimoco_Rest_Routes, Kiwi_Landing_Kpi_Rest_Routes, Kiwi_Nth_Rest_Routes, add_action(), {closure#97}(), register_rest_route(), WP_REST_Response
-
 ### Community 12 - "FR click-to-SMS landing compliance"
 Cohesion: 0.05
-Nodes (64): KIWI_PRIMARY_CTA_HREF render-time contract, FR MyJoyplay customer-care contract, FR click-to-SMS landing compliance, Premium charge on outbound MT, Orange MO reservation and MT confirmation, FR one-off Premium SMS configuration, LP2 FR French customer care, MyJoyplay LP2 FR landing page (+56 more)
+Nodes (69): Folder naming convention, Landing-Page Folder Contract, Naming rules, Optional files, KIWI_PRIMARY_CTA_HREF render-time contract, Required files, FR MyJoyplay customer-care contract, FR click-to-SMS landing compliance (+61 more)
 
 ### Community 13 - "Database Migrations"
 Cohesion: 0.07
-Nodes (60): Schema-first additive release gate, Canonical schema and required static seeds, Shared non-waiting deployment advisory lock, kiwi database apply: authorized mutation, kiwi database status: strictly read-only, Explicitly authorized Deployment Codex/Operator, Database Migrations, Separately authorized engagement Production cutover (+52 more)
+Nodes (61): Schema-first additive release gate, Canonical schema and required static seeds, Spec #239 compatible KPI-free application, Shared non-waiting deployment advisory lock, kiwi database apply: authorized mutation, kiwi database status: strictly read-only, Explicitly authorized Deployment Codex/Operator, Two-phase destructive release gate (+53 more)
 
-### Community 14 - "Kiwi_Sms_Body_Variant_Service"
-Cohesion: 0.06
-Nodes (6): Kiwi_Nth_Primary_Cta_Adapter, {closure#1}(), {closure#2}(), Kiwi_Retention_Sms_Deletion_Evidence, Kiwi_Sms_Body_Variant_Service, {closure#3}()
+### Community 14 - "Kiwi_Retention_Cleanup_Run_Repository"
+Cohesion: 0.05
+Nodes (8): Kiwi_Database_Lock_Guard, Kiwi_Retention_Cleanup_Run_Repository, {closure#2}(), Kiwi_Retention_Corruption_Safety_Gate_Coordinator, {closure#1}(), {closure#2}(), Kiwi_Retention_Sms_Deletion_Evidence, {closure#3}()
 
 ### Community 15 - "Kiwi_Test_Click_Attribution_Repository"
-Cohesion: 0.06
-Nodes (19): Kiwi_Conversion_Attribution_Resolver, {closure#144}(), {closure#170}(), {closure#75}(), {closure#76}(), {closure#77}(), {closure#78}(), {closure#80}() (+11 more)
-
-### Community 16 - "Kiwi_Click_Attribution_Repository"
-Cohesion: 0.07
-Nodes (5): Kiwi_Click_Attribution_Repository, Kiwi_Landing_Handoff_Event_Repository, Kiwi_Tracking_Capture_Service, dbDelta(), wp_generate_uuid4()
-
-### Community 17 - "Kiwi_Test_Premium_Sms_Fraud_Signal_Repository"
 Cohesion: 0.05
-Nodes (30): {closure#46}(), {closure#47}(), {closure#104}(), {closure#106}(), {closure#107}(), {closure#108}(), {closure#109}(), {closure#110}() (+22 more)
+Nodes (20): Kiwi_Conversion_Attribution_Resolver, {closure#75}(), {closure#76}(), {closure#77}(), {closure#78}(), {closure#80}(), {closure#81}(), {closure#82}() (+12 more)
 
-### Community 18 - "Kiwi_Sms_Body_Variant_Repository"
-Cohesion: 0.07
-Nodes (3): Kiwi_Mysql_Text_Comparison, Kiwi_Sms_Body_Variant_Repository, {closure#1}()
+### Community 17 - "kiwi_assert_true"
+Cohesion: 0.04
+Nodes (50): Kiwi_Landing_Primary_Cta_Resolver, {closure#47}(), {closure#2}(), {closure#14}(), {closure#17}(), {closure#1}(), {closure#2}(), {closure#4}() (+42 more)
 
 ### Community 19 - "Landing Funnel Analytics"
 Cohesion: 0.08
-Nodes (53): Analytics comparison and regression checks, Session, engagement, handoff and confirmed-Sale facts, Stored coarse client-IP buckets, integration.php kpi_cta_steps mapping, wp_kiwi_device_model_brand_map, Thresholded unknown device-model harvesting, Device, source, and IP handling, Landing Funnel Analytics (+45 more)
+Nodes (52): Analytics comparison and regression checks, Session, engagement, handoff and confirmed-Sale facts, wp_kiwi_click_attributions temporary state, Stored coarse client-IP buckets, integration.php kpi_cta_steps mapping, wp_kiwi_device_model_brand_map, Thresholded unknown device-model harvesting, Device, source, and IP handling (+44 more)
 
 ### Community 20 - "Kiwi_Traffic_Source_Funnel_Statistics_Repository"
 Cohesion: 0.07
@@ -464,13 +444,9 @@ Nodes (3): Kiwi_Landing_Funnel_Daily_Summary_Repository, Kiwi_Traffic_Source_Fun
 Cohesion: 0.05
 Nodes (17): aht_connection(), aht_service(), aht_spawn_source(), aht_stop_source(), aht_transport(), Archive_Health_Test_Database, {closure#2}(), {closure#26}() (+9 more)
 
-### Community 22 - "Kiwi_Plugin"
-Cohesion: 0.07
-Nodes (5): Kiwi_Plugin, {closure#5}(), current_time(), set_transient(), update_option()
-
 ### Community 23 - "Landing Page Architecture"
 Cohesion: 0.05
-Nodes (53): Server-side click attribution capture, Filesystem landing-page discovery and routing, Adding a New Landing Page, Architecture Rationale, Metadata country with folder-country warning, Country and offer filesystem discovery, Actionable page discovery diagnostics, Landing Page Architecture (+45 more)
+Nodes (48): Server-side click attribution capture, Filesystem landing-page discovery and routing, Adding a New Landing Page, Architecture Rationale, Metadata country with folder-country warning, Country and offer filesystem discovery, Actionable page discovery diagnostics, Landing Page Architecture (+40 more)
 
 ### Community 24 - "Changelog"
 Cohesion: 0.04
@@ -486,11 +462,11 @@ Nodes (45): Explicit approval before AGENTS.md changes, Agent collaboration and 
 
 ### Community 27 - "Kiwi_Landing_Page_Router"
 Cohesion: 0.07
-Nodes (14): Kiwi_Landing_Page_Router, {closure#115}(), {closure#116}(), {closure#119}(), {closure#63}(), {closure#65}(), {closure#66}(), {closure#69}() (+6 more)
+Nodes (15): Kiwi_Landing_Page_Router, {closure#115}(), {closure#116}(), {closure#119}(), {closure#63}(), {closure#64}(), {closure#65}(), {closure#66}() (+7 more)
 
 ### Community 28 - "database-deployment-tests.php"
-Cohesion: 0.09
-Nodes (27): {closure#10}(), {closure#11}(), {closure#12}(), {closure#13}(), {closure#14}(), {closure#15}(), {closure#16}(), {closure#17}() (+19 more)
+Cohesion: 0.06
+Nodes (46): {closure#10}(), {closure#11}(), {closure#12}(), {closure#13}(), {closure#14}(), {closure#15}(), {closure#16}(), {closure#17}() (+38 more)
 
 ### Community 29 - "Entscheidungen und ihre Gründe"
 Cohesion: 0.04
@@ -505,36 +481,36 @@ Cohesion: 0.20
 Nodes (37): Engagement_Test_Config, et_archive_sessions(), et_audit_lookup_scenario(), et_checkpoint_readback_scenario(), et_create_health_options(), et_disabled_audit_scenario(), et_dispatch_cron(), et_dispatcher_scenario() (+29 more)
 
 ### Community 32 - "Retention Architecture"
-Cohesion: 0.07
-Nodes (35): Accepted external results and acknowledgements, Archive-before-delete contract, Components and boundaries, Connection-owned non-waiting MySQL source-creation lock serializes Engagement starts, Controlled VPS verification, Default disabled dry-run source order Sessions Handoffs Engagements SMS, Deliberate exclusions, Deploy SMS Variant 2 between runs and review any previous-version open audit (+27 more)
+Cohesion: 0.06
+Nodes (36): Accepted external results and acknowledgements, Archive-before-delete contract, Canonical Engagement version is live MySQL then newest verified year and numeric generation, Components and boundaries, Connection-owned non-waiting MySQL source-creation lock serializes Engagement starts, Controlled VPS verification, Deliberate exclusions, Deploy SMS Variant 2 between runs and review any previous-version open audit (+28 more)
 
-### Community 34 - "Kiwi_Test_Landing_Session_Engagement_Repository"
-Cohesion: 0.07
-Nodes (26): {closure#100}(), {closure#101}(), {closure#102}(), {closure#103}(), {closure#112}(), {closure#113}(), {closure#131}(), {closure#132}() (+18 more)
+### Community 33 - "Kiwi_Retention_Coverage_Gate"
+Cohesion: 0.08
+Nodes (3): Kiwi_Database_Table_Names, Kiwi_Device_Model_Brand_Harvest_Service, Kiwi_Retention_Coverage_Gate
 
-### Community 35 - "Kiwi_Test_Retention_Sqlite_Archive_Service"
-Cohesion: 0.15
-Nodes (29): {closure#77}(), {closure#21}(), {closure#227}(), {closure#228}(), {closure#229}(), {closure#231}(), {closure#233}(), {closure#235}() (+21 more)
+### Community 34 - "Kiwi_Test_Landing_Page_Session_Repository"
+Cohesion: 0.18
+Nodes (8): {closure#100}(), {closure#101}(), {closure#112}(), {closure#88}(), {closure#89}(), insert(), Kiwi_Test_Landing_Page_Session_Repository, Kiwi_Test_Landing_Ua_Config
+
+### Community 35 - "Kiwi_Test_Retention_Cleanup_Run_Repository"
+Cohesion: 0.12
+Nodes (41): {closure#77}(), {closure#21}(), {closure#227}(), {closure#228}(), {closure#229}(), {closure#231}(), {closure#232}(), {closure#233}() (+33 more)
 
 ### Community 36 - "archive-health status"
-Cohesion: 0.09
-Nodes (32): Archive growth prestart rejection proof, archive-health abort confirmed closure, archive-health freshness activation, archive-health status, Attempt-owned VPS copy and result evidence, Attempt-specific external result acknowledgement, Bounded VPS pre-copy and reserve checks, Controlled VPS archive-health runner (+24 more)
+Cohesion: 0.08
+Nodes (36): Archive growth prestart rejection proof, archive-health abort confirmed closure, archive-health freshness activation, archive-health status, Attempt-owned VPS copy and result evidence, Attempt-specific external result acknowledgement, Bounded VPS pre-copy and reserve checks, Controlled VPS archive-health runner (+28 more)
 
 ### Community 37 - "Landing Page Runtime Runbook"
 Cohesion: 0.10
-Nodes (39): wp_kiwi_click_attributions temporary state, Kiwi_Client_Ip_Resolver trust boundary, Adding and validating a landing route, Issue #191 approved favicon asset package, Default media base and asset_base_url, Central primary CTA construction, Conversion and attribution behavior, Landing Page Runtime Runbook (+31 more)
+Nodes (40): Adding and validating a landing route, Confirmed-only, once-only affiliate postback, Issue #191 approved favicon asset package, Default media base and asset_base_url, Central primary CTA construction, Conversion and attribution behavior, Confirmed conversion and durable attribution flow, Landing Page Runtime Runbook (+32 more)
 
 ### Community 38 - "class-landing-page-router.php"
 Cohesion: 0.09
 Nodes (29): bind(), {closure#4}(), {closure#5}(), {closure#7}(), collectUaClientHints(), decodeValue(), dispatch(), dispatchEngagement() (+21 more)
 
-### Community 39 - "retention-sms-parity-engine.php"
-Cohesion: 0.05
-Nodes (9): Sms_Parity_Test_Archive, {closure#3}(), {closure#4}(), sms_test_summary_values(), {closure#3}(), {closure#4}(), Sms_Throughput_Test_Archive, {closure#210}() (+1 more)
-
 ### Community 40 - "kiwi_test_attempt_service"
-Cohesion: 0.07
-Nodes (29): acquire_for_archive(), {closure#1}(), {closure#14}(), {closure#16}(), {closure#17}(), {closure#18}(), {closure#19}(), {closure#2}() (+21 more)
+Cohesion: 0.09
+Nodes (22): acquire_for_archive(), {closure#14}(), {closure#16}(), {closure#17}(), {closure#18}(), {closure#19}(), {closure#21}(), {closure#22}() (+14 more)
 
 ### Community 41 - "NTH General API — Premium SMS"
 Cohesion: 0.05
@@ -545,8 +521,8 @@ Cohesion: 0.09
 Nodes (12): {closure#1}(), {closure#10}(), {closure#11}(), {closure#12}(), {closure#13}(), {closure#15}(), {closure#2}(), {closure#3}() (+4 more)
 
 ### Community 43 - "wp_kiwi_retention_cleanup_runs"
-Cohesion: 0.09
-Nodes (28): before_cleanup and after_cleanup observations, Bounded shared worker budget, Engagement full-day coverage and Dry-run proof, Historical retention_cleanup_group_blocked findings, Independent TK-zone empty-day proof, kiwi_retention_cleanup_daily, kiwi_retention_cleanup_worker, Main daily summary (+20 more)
+Cohesion: 0.11
+Nodes (25): before_cleanup and after_cleanup observations, Bounded shared worker budget, kiwi_retention_cleanup_daily, kiwi_retention_cleanup_worker, retention_archive_receipt_invalid Incident, Shared retention worker lifecycle, SMS assignment Dry-run, sms_body_variant_assignments (+17 more)
 
 ### Community 44 - "retention-engagement-tests.php"
 Cohesion: 0.05
@@ -558,7 +534,7 @@ Nodes (39): 1) MT send endpoint path, 2) Unsubscribe request shape, 3) HLR respo
 
 ### Community 46 - "Kiwi_Db_Connect_Warning_Context_Diagnostic"
 Cohesion: 0.06
-Nodes (7): {closure#1}(), {closure#10}(), {closure#11}(), {closure#2}(), {closure#3}(), {closure#8}(), Kiwi_Db_Connect_Warning_Context_Diagnostic
+Nodes (6): {closure#1}(), {closure#10}(), {closure#11}(), {closure#2}(), {closure#8}(), Kiwi_Db_Connect_Warning_Context_Diagnostic
 
 ### Community 47 - "et_check"
 Cohesion: 0.06
@@ -568,8 +544,12 @@ Nodes (15): Engagement_Test_Evaluator, et_check(), et_fields(), et_join_writer()
 Cohesion: 0.06
 Nodes (33): Conversion attribution and affiliate postback dispatch, Current matrix, Dimoco, Dimoco add-blacklist, Dimoco check-blacklist, Dimoco identify, Dimoco operator lookup, Dimoco prompt (+25 more)
 
+### Community 52 - "Kiwi_Landing_Session_Engagement_Repository"
+Cohesion: 0.07
+Nodes (3): Kiwi_Landing_Session_Engagement_Repository, Kiwi_Premium_Sms_Fraud_Monitor_Service, Kiwi_Premium_Sms_Mo_Engagement_Evaluator_Service
+
 ### Community 54 - "archive-health-read-brake-integration.py"
-Cohesion: 0.15
+Cohesion: 0.12
 Nodes (10): resolve_php_binary(), environment(), healthy(), ineffective(), missing_payload(), native_case(), negative(), nonempty_wal() (+2 more)
 
 ### Community 55 - "NTH FR one-off integration reference"
@@ -593,32 +573,32 @@ Cohesion: 0.08
 Nodes (27): 10: Weitere Prozesse an das Operational-Event-Log anbinden, 11: Gibt es noch alte, im Code verankerte "Einmal-Prozesse", die irgendeinen Umbau / Feature getriggert haben, aber jetzt nicht mehr benötigt werden?, 12: Tests aufräumen?, 14: Indizes neu bewerten und evtl. entfernen, 5: GitHub Actions PHP-Testworkflow fuer `backend` Repo einrichten, 6: "Ordentliches" Menü, 7: `kiwi_landing_funnel_daily_summary_refresh` komplett retiren, Audit then retire obsolete combined daily-summary refresh hook (+19 more)
 
 ### Community 62 - "retention-archive-freshness-tests.php"
-Cohesion: 0.11
-Nodes (20): {closure#11}(), {closure#12}(), {closure#13}(), {closure#14}(), {closure#16}(), {closure#17}(), {closure#18}(), {closure#19}() (+12 more)
+Cohesion: 0.14
+Nodes (15): {closure#11}(), {closure#12}(), {closure#13}(), {closure#16}(), {closure#18}(), {closure#19}(), {closure#4}(), {closure#5}() (+7 more)
 
 ### Community 63 - "WP_CLI"
-Cohesion: 0.13
-Nodes (13): copyTextToClipboard(), {closure#20}(), {closure#23}(), {closure#25}(), {closure#31}(), {closure#41}(), did_action(), Kiwi_Test_Database_Command_Service (+5 more)
+Cohesion: 0.08
+Nodes (8): copyTextToClipboard(), Kiwi_Test_WP_CLI_Runner, WP_CLI, Kiwi_Database_Command, Kiwi_Landing_Session_Engagements_Migration_Command, Kiwi_Landing_Session_Engagements_Migration_Command_Namespace, Kiwi_Sms_Body_Variant_Allocation_Version_Migration_Command, Kiwi_Sms_Body_Variant_Allocation_Version_Migration_Command_Namespace
 
 ### Community 64 - "Archive-before-delete receipt safety contract"
 Cohesion: 0.11
-Nodes (17): archive_batch_rows exact receipts, archive-read-indexes apply, archive-read-indexes status, Engagement age and live-session protection, Frozen archive generation of record, landing_handoff_events, landing_page_sessions, landing_session_engagements (+9 more)
+Nodes (19): archive_batch_rows exact receipts, archive-read-indexes apply, archive-read-indexes status, Engagement age and live-session protection, Engagement full-day coverage and Dry-run proof, Frozen archive generation of record, Independent TK-zone empty-day proof, landing_handoff_events (+11 more)
 
 ### Community 65 - "kiwi-retention-archive-health.php"
-Cohesion: 0.08
-Nodes (17): {closure#4}(), {closure#1}(), Kiwi_Retention_Archive_Health_Bootstrap_Recorder, {closure#3}(), {closure#5}(), {closure#7}(), kiwi_retention_archive_health_assert_sidecars_clear(), kiwi_retention_archive_health_bootstrap_failure() (+9 more)
+Cohesion: 0.09
+Nodes (15): {closure#1}(), Kiwi_Retention_Archive_Health_Bootstrap_Recorder, {closure#3}(), {closure#5}(), kiwi_retention_archive_health_assert_sidecars_clear(), kiwi_retention_archive_health_bootstrap_failure(), kiwi_retention_archive_health_io_delta(), kiwi_retention_archive_health_io_record() (+7 more)
 
 ### Community 66 - "Kiwi_Landing_Pages_Gallery_Shortcode"
-Cohesion: 0.14
+Cohesion: 0.15
 Nodes (4): Kiwi_Landing_Pages_Gallery_Shortcode, Kiwi_Statistics_Shortcode, esc_attr(), esc_html()
 
-### Community 67 - "Kiwi_Retention_Archive_Health_Controller"
-Cohesion: 0.14
-Nodes (5): {closure#1}(), {closure#3}(), {closure#4}(), {closure#5}(), Kiwi_Retention_Archive_Health_Controller
+### Community 67 - "Kiwi_Retention_Archive_Health_Store"
+Cohesion: 0.06
+Nodes (10): {closure#1}(), Kiwi_Retention_Archive_Health_Store, {closure#1}(), {closure#3}(), {closure#4}(), {closure#5}(), Kiwi_Retention_Archive_Health_Controller, Kiwi_Retention_Archive_Health_Json (+2 more)
 
-### Community 68 - "Kiwi_Test_Landing_Session_Raw_Context_Compaction_Service"
-Cohesion: 0.10
-Nodes (12): {closure#195}(), {closure#196}(), {closure#197}(), {closure#198}(), {closure#199}(), {closure#200}(), {closure#202}(), {closure#204}() (+4 more)
+### Community 68 - "Kiwi_Plugin"
+Cohesion: 0.05
+Nodes (28): {closure#194}(), {closure#195}(), {closure#196}(), {closure#197}(), {closure#198}(), {closure#199}(), {closure#200}(), {closure#202}() (+20 more)
 
 ### Community 69 - "manifest.json"
 Cohesion: 0.07
@@ -641,24 +621,24 @@ Cohesion: 0.10
 Nodes (13): et_connection(), et_sms_batch_complete(), et_sms_batch_confirm_basis(), et_sms_batch_fixture(), et_sms_batch_insert(), et_sms_batch_step(), find_run_by_id(), update_run_transaction_checkpoint() (+5 more)
 
 ### Community 79 - "SMS retention validation"
-Cohesion: 0.10
-Nodes (21): Native archive-health read-brake bundle, Retired Production archive-health check, Reviewed retirement artifact inventory, SMS callback admission and progress markers, Bounded SMS throughput and interruption modes, Cold WordPress cron continuation and verify sequence, Controlled deployment and rollback, Independently verified persistent SMS contract (+13 more)
+Cohesion: 0.12
+Nodes (14): Historical retention_cleanup_group_blocked findings, Native archive-health read-brake bundle, Retired Production archive-health check, Reviewed retirement artifact inventory, Controlled deployment and rollback, Historical legacy-worker benchmark boundary, Local test boundary, Read when (+6 more)
+
+### Community 80 - "Kiwi_Retention_Archive_Write_Block"
+Cohesion: 0.09
+Nodes (3): Kiwi_Retention_Archive_Lock, Kiwi_Retention_Archive_Lock_Handle, Kiwi_Retention_Archive_Write_Block
 
 ### Community 81 - "Retention Runbook"
 Cohesion: 0.08
 Nodes (24): Accepted code-reuse limitation, Archive/delete safety contract, Archive lookup after a MySQL miss, Bounded SMS continuation and recovery, Engagement retention and external read-index preparation, Existing local diagnosis and recovery, External SMS archive restoration, External SQLite archive health controller (+16 more)
 
-### Community 82 - "Kiwi_Test_Dimoco_Blacklist_Batch_Service"
-Cohesion: 0.15
-Nodes (10): {closure#279}(), {closure#288}(), {closure#289}(), {closure#290}(), {closure#291}(), {closure#292}(), Kiwi_Test_Dimoco_Blacklist_Batch_Service, Kiwi_Test_Dimoco_Client (+2 more)
-
 ### Community 83 - "Kiwi_Handoff_Raw_Context_Compaction_Service"
 Cohesion: 0.19
 Nodes (3): {closure#1}(), Kiwi_Handoff_Raw_Context_Compaction_Service, Kiwi_Handoff_Raw_Context_Compactor
 
-### Community 85 - "Kiwi_Retention_Corruption_Safety_Gate_Coordinator"
-Cohesion: 0.16
-Nodes (3): Kiwi_Database_Lock_Guard, {closure#2}(), Kiwi_Retention_Corruption_Safety_Gate_Coordinator
+### Community 85 - "Kiwi_Test_Landing_Session_Engagement_Repository"
+Cohesion: 0.14
+Nodes (8): {closure#102}(), {closure#103}(), {closure#113}(), {closure#98}(), {closure#99}(), Kiwi_Test_Landing_Handoff_Event_Repository, Kiwi_Test_Landing_Session_Engagement_Repository, WP_REST_Request
 
 ### Community 87 - "Exclusive non-waiting generation flock"
 Cohesion: 0.15
@@ -669,8 +649,8 @@ Cohesion: 0.11
 Nodes (5): Kiwi_Retention_Sms_Basis_Changed, Kiwi_Retention_Sms_History_Blocked, Kiwi_Retention_Sms_Worker_Support, Kiwi_Retention_Archive_Discovery_Exception, Kiwi_Test_WP_CLI_Halt_Exception
 
 ### Community 90 - "Kiwi_Test_Operational_Event_Repository"
-Cohesion: 0.10
-Nodes (7): {closure#3}(), Kiwi_Test_Interleaved_Operational_Event_Repository, {closure#237}(), {closure#241}(), {closure#334}(), {closure#344}(), Kiwi_Test_Operational_Event_Repository
+Cohesion: 0.08
+Nodes (6): {closure#3}(), Kiwi_Test_Interleaved_Operational_Event_Repository, {closure#239}(), Kiwi_Test_Final_Gate_Skip_Audit_Failure_Repository, Kiwi_Test_One_Failure_Operational_Event_Repository, Kiwi_Test_Operational_Event_Repository
 
 ### Community 91 - "kiwi_retention_settings: registered per-source retention defaults"
 Cohesion: 0.11
@@ -680,20 +660,28 @@ Nodes (19): control_seconds: 30 seconds, copy_seconds: 2700 seconds, KIWI_RETENT
 Cohesion: 0.10
 Nodes (20): completed_sale_cooldown_days: adapter default 7 days, 0 disables, Configuration location, Configuration Reference, KIWI_CLIENT_IP_RESOLUTION_DEBUG: temporary default true, KIWI_LANDING_PAGES_ROOT: optional root override, default <plugin-root>/landing-pages, KIWI_OPERATIONAL_EVENTS_CLEANUP_BATCH_SIZE: default 5000, range 1–50000, KIWI_OPERATIONAL_EVENTS_RETENTION_DAYS: default 180, range 1–3650, KIWI_TRUSTED_PROXY_CIDRS: explicit proxy allowlist, empty by default (+12 more)
 
+### Community 93 - "Kiwi_Dimoco_Rest_Routes"
+Cohesion: 0.16
+Nodes (3): Kiwi_Dimoco_Rest_Routes, add_action(), register_rest_route()
+
 ### Community 96 - "sms-assignment-lookup-tests.php"
-Cohesion: 0.18
-Nodes (17): {closure#1}(), {closure#10}(), {closure#11}(), {closure#12}(), {closure#13}(), {closure#14}(), {closure#2}(), {closure#3}() (+9 more)
+Cohesion: 0.20
+Nodes (15): {closure#1}(), {closure#11}(), {closure#13}(), {closure#14}(), {closure#2}(), {closure#3}(), {closure#4}(), {closure#5}() (+7 more)
 
 ### Community 97 - "VPS archive-health configuration"
 Cohesion: 0.13
 Nodes (17): archive-health-vps/kiwi-archive-health.conf.example: required configuration schema, buffer_bytes: 1073741824 bytes, check_seconds: 900 seconds, connect_seconds: 15 seconds, copy_verification_seconds: 5400 seconds, cpu_quota_percent: 50, cpu_weight: 10, max_archive_bytes: 0, no independent weekly ceiling (+9 more)
 
 ### Community 98 - "Kiwi_Dimoco_Client"
-Cohesion: 0.18
-Nodes (7): Kiwi_Dimoco_Client, Kiwi_Dimoco_Digest, is_wp_error(), WP_Error, wp_remote_post(), wp_remote_retrieve_body(), wp_remote_retrieve_response_code()
+Cohesion: 0.22
+Nodes (6): Kiwi_Dimoco_Client, Kiwi_Affiliate_Postback_Dispatcher, is_wp_error(), wp_remote_post(), wp_remote_retrieve_body(), wp_remote_retrieve_response_code()
+
+### Community 99 - "Kiwi_Hlr_Lookup_Shortcode"
+Cohesion: 0.14
+Nodes (6): Kiwi_Hlr_Lookup_Shortcode, esc_textarea(), sanitize_text_field(), wp_nonce_field(), wp_unslash(), wp_verify_nonce()
 
 ### Community 100 - "retention-sms-test-support.php"
-Cohesion: 0.12
+Cohesion: 0.13
 Nodes (6): Sms_Retention_Test_Config, Sms_Retention_Test_Lock, Sms_Retention_Test_Plugin, Sms_Retention_Test_Runs, sms_test_components(), sms_test_create_tables()
 
 ### Community 101 - "landing-session-engagements-migration-tests.php"
@@ -710,7 +698,7 @@ Nodes (10): handoff-compaction apply, Handoff compaction calendar window, Handof
 
 ### Community 105 - "retention-archive-result-tests.php"
 Cohesion: 0.17
-Nodes (13): {closure#1}(), {closure#10}(), {closure#12}(), {closure#13}(), {closure#14}(), {closure#15}(), {closure#19}(), {closure#3}() (+5 more)
+Nodes (14): {closure#10}(), {closure#12}(), {closure#13}(), {closure#14}(), {closure#15}(), {closure#16}(), {closure#19}(), {closure#22}() (+6 more)
 
 ### Community 106 - "SMS Variant 2 freezes 90-day created_at scope target ID and archive destination"
 Cohesion: 0.12
@@ -724,9 +712,13 @@ Nodes (17): Additional features, Credentials and configuration, Dimoco AT Subscr
 Cohesion: 0.15
 Nodes (16): Architecture index: reusable capability architecture, Archive-health brake build README: reproducible Linux native bundle, guard tests and complete local-copy measurements, credentials-and-environments.md: ownership of secrets and environment-specific integration settings, database-migrations.md: external schema status/apply deployment gate, restore and rollback, Docs, Integrations index: Aggregator API details, landing-funnel-analytics.md: Landing KPI, Statistics UI, Main/TK-zone summaries and analytics storage, landing-page-runtime.md: filesystem routing, rendering, gallery, domain exposure and rollback (+8 more)
 
-### Community 112 - "Kiwi_Retention_Archive_Health_Transport"
-Cohesion: 0.25
-Nodes (3): Kiwi_Retention_Archive_Health_Json, {closure#1}(), Kiwi_Retention_Archive_Health_Transport
+### Community 111 - "Kiwi_Test_Wpdb_Retention_Coverage_Gate"
+Cohesion: 0.26
+Nodes (13): {closure#216}(), {closure#217}(), {closure#218}(), {closure#219}(), {closure#220}(), {closure#221}(), {closure#222}(), {closure#223}() (+5 more)
+
+### Community 112 - "current_time"
+Cohesion: 0.16
+Nodes (4): {closure#5}(), current_time(), delete_transient(), update_option()
 
 ### Community 113 - "handoff-compaction-wp-engine.php"
 Cohesion: 0.14
@@ -736,12 +728,12 @@ Nodes (6): {closure#1}(), {closure#12}(), {closure#13}(), {closure#7}(), {closur
 Cohesion: 0.20
 Nodes (7): conservative_upper(), counters(), residency(), run(), sha256(), streamed_hash(), reader()
 
-### Community 115 - "Landing KPI summary retirement: Issue #241"
-Cohesion: 0.19
-Nodes (14): Additive change, Spec #239 compatible KPI-free application, Deployment ordering, Destructive change, Two-phase destructive release gate, WP-CLI plugins_loaded / before-init lifecycle, Irreversible legacy KPI-table drop, Read-only KPI retirement check (+6 more)
+### Community 115 - "Deployment ordering"
+Cohesion: 0.67
+Nodes (3): Additive change, Deployment ordering, Destructive change
 
 ### Community 116 - "wp_next_scheduled"
-Cohesion: 0.21
+Cohesion: 0.17
 Nodes (5): kiwi_test_cron_event_key(), wp_clear_scheduled_hook(), wp_next_scheduled(), wp_schedule_event(), wp_schedule_single_event()
 
 ### Community 117 - "Kiwi_Msisdn_Normalizer"
@@ -772,6 +764,10 @@ Nodes (5): {closure#10}(), {closure#3}(), {closure#9}(), Sms_Timeout_Test_Events
 Cohesion: 0.15
 Nodes (9): Cleanup, Not here, NTH submit producer, Operational Events Runbook, Read when, Reading events, Retention producer, Smoke validation (+1 more)
 
+### Community 127 - "Kiwi_Retention_Source_Registry"
+Cohesion: 0.13
+Nodes (4): Kiwi_Retention_Source_Registry, Kiwi_Retention_Archive_Read_Indexes_Migration_Service, {closure#1}(), Kiwi_Retention_Archive_Read_Indexes_Command
+
 ### Community 128 - "Click Attribution and Conversion Postbacks"
 Cohesion: 0.14
 Nodes (13): Click Attribution and Conversion Postbacks, Current wiring example: NTH FR one-off, Dispatch behavior rules, Fraud monitoring propagation, Internal capability boundary, Not here, Placeholder mapping, Provider integration boundary (+5 more)
@@ -784,25 +780,17 @@ Nodes (10): Completed corrupt recovery check persists sentinel before Incident w
 Cohesion: 0.14
 Nodes (14): Actions, add-blocklist, check-blocklist, close-subscription, customer_id-lookup, identify, operator-lookup, prompt (+6 more)
 
-### Community 131 - "wp_unslash"
-Cohesion: 0.30
-Nodes (7): esc_textarea(), get_transient(), sanitize_text_field(), selected(), wp_nonce_field(), wp_unslash(), wp_verify_nonce()
-
 ### Community 133 - ".__construct"
-Cohesion: 0.15
-Nodes (4): {closure#8}(), {closure#232}(), Kiwi_Test_Retention_Corruption_Safety_Gate_Coordinator, Kiwi_Test_Sequenced_Retention_Corruption_Safety_Gate_Coordinator
+Cohesion: 0.12
+Nodes (5): {closure#8}(), Kiwi_Test_Archive_Lock_Probe, Kiwi_Test_Retention_Archive_Lock, Kiwi_Test_Retention_Corruption_Safety_Gate_Coordinator, Kiwi_Test_Sequenced_Retention_Corruption_Safety_Gate_Coordinator
 
-### Community 134 - "Kiwi_Test_Sms_Migration_Wpdb"
-Cohesion: 0.20
-Nodes (7): {closure#36}(), {closure#37}(), {closure#38}(), {closure#40}(), kiwi_test_sms_contract(), Kiwi_Test_Sms_Migration_Service, Kiwi_Test_Sms_Migration_Wpdb
+### Community 134 - "retention-sms-throughput-engine.php"
+Cohesion: 0.13
+Nodes (5): {closure#3}(), {closure#4}(), sms_test_summary_values(), {closure#3}(), {closure#4}()
 
 ### Community 135 - "Absent TK daily summary requires independently proven complete empty day"
 Cohesion: 0.17
 Nodes (10): Absent-summary audit retains coverage_present false and explicit verified empty_day_proof, Actual PDO child proves 700 and 350 covered 4-KiB unit rates before locked 700 target, Checkpointed empty-day existence probes return at most one row and always consume one budget unit, Child-only pinned Linux native brake rejects foreign preload mappings and unsupported reads, Empty-day proof excludes current-policy Sessions in all frozen origins and completed Sales, Final live Session and completed-Sale existence checked together under retained generation locks, Kiwi_Retention_Archive_Check_Supervisor, Kiwi_Retention_Archive_Health_Read_Brake (+2 more)
-
-### Community 140 - "Kiwi_Test_Retention_Cleanup_Run_Repository"
-Cohesion: 0.15
-Nodes (5): Kiwi_Test_Failing_Archive_State_Run_Repository, {closure#234}(), {closure#258}(), {closure#259}(), Kiwi_Test_Retention_Cleanup_Run_Repository
 
 ### Community 141 - "Engagement_Test_Run_Repository"
 Cohesion: 0.18
@@ -828,9 +816,13 @@ Nodes (11): Export stream is archive JSON header exact raw bytes and matching co
 Cohesion: 0.24
 Nodes (11): Attribution and postbacks, KIWI_AFFILIATE_POSTBACK_SECRET: outgoing postback signature/checksum secret only, KIWI_AFFILIATE_POSTBACK_SIGNATURE_ALGORITHM, KIWI_AFFILIATE_POSTBACK_SIGNATURE_BASE, KIWI_AFFILIATE_POSTBACK_SIGNATURE_PARAMETER, KIWI_AFFILIATE_POSTBACK_TIMEOUT_SECONDS, KIWI_AFFILIATE_POSTBACK_URL_TEMPLATE: outbound URL template with single/double-brace placeholders, KIWI_CLICK_ATTRIBUTION_CLEANUP_LIMIT: default 500, minimum 1 (+3 more)
 
-### Community 148 - "Kiwi_Routed_Operator_Lookup_Provider"
+### Community 147 - "Kiwi_Operational_Event_Cleanup_Service"
 Cohesion: 0.18
-Nodes (3): Kiwi_Routed_Operator_Lookup_Provider, Kiwi_Dimoco_Operator_Lookup_Provider, Kiwi_Lily_Operator_Lookup_Provider
+Nodes (3): Kiwi_Operational_Event_Cleanup_Service, get_transient(), set_transient()
+
+### Community 148 - "{closure#278}"
+Cohesion: 0.12
+Nodes (5): Kiwi_Routed_Operator_Lookup_Provider, Kiwi_Dimoco_Operator_Lookup_Provider, {closure#278}(), Kiwi_Test_Dimoco_Provider, Kiwi_Test_Lily_Provider
 
 ### Community 153 - "Engagement_Test_Wpdb"
 Cohesion: 0.23
@@ -844,6 +836,10 @@ Nodes (10): Configuration note, Current repository relevance, Important rule, In
 Cohesion: 0.18
 Nodes (4): {closure#1}(), {closure#2}(), {closure#3}(), {closure#4}()
 
+### Community 161 - "Atomic engagement rename apply"
+Cohesion: 0.38
+Nodes (11): Separately authorized engagement Production cutover, Historical landing-session engagement rename: Issue #96, Atomic engagement rename apply, landing-session-engagements.php external artifact, Exact-state engagement rename check, Explicit pre-write engagement rollback, Exact-commit disposable engagement rehearsal, Engagement schema and preservation snapshot (+3 more)
+
 ### Community 162 - "Operational Events"
 Cohesion: 0.20
 Nodes (9): Data safety, Extension boundary, Lifecycle, Not here, Operational Events, Producer contract, Read when, Source of truth for (+1 more)
@@ -852,10 +848,6 @@ Nodes (9): Data safety, Extension boundary, Lifecycle, Not here, Operational Eve
 Cohesion: 0.20
 Nodes (7): accept_result requires original ID generation bytes SHA256 transfer completion and complete quick_check, Canonical lowercase SHA256 fingerprint over nine ordered typed result fields, Controlled VPS service owns only a private archive verification copy, Local run lock private attempt directory and Production Pending prevent overlapping copies, Manual and scheduled starts use one fixed sanitized systemd handoff, Supervised copy stored-file hash verification and immutable SQLite check run serially, Wednesday 04:00 Berlin timer without catch-up restart or full retry
 
-### Community 164 - "Kiwi_Retention_Engagement_Worker"
-Cohesion: 0.20
-Nodes (6): Canonical Engagement version is live MySQL then newest verified year and numeric generation, Engagement checkpointed preparation uses 500-row pages and 50000-row 60-second soft calls, Frozen Engagement calendar cutoff and target still require strict current updated_at eligibility, Kiwi_Retention_Engagement_Worker, Kiwi_Retention_Worker_Support, Main canonical pair-day membership and current-PID-hash TK membership
-
 ### Community 165 - "Premium SMS Fraud Monitoring"
 Cohesion: 0.20
 Nodes (9): Capability model, Filters, Not here, Operational checks, Premium SMS Fraud Monitoring, Read when, Soft-flag interpretation, Source of truth for (+1 more)
@@ -863,10 +855,6 @@ Nodes (9): Capability model, Filters, Not here, Operational checks, Premium SMS 
 ### Community 166 - "VPS Endpoint Runbook"
 Cohesion: 0.20
 Nodes (9): Add a new domain, Common troubleshooting, Current server paths, Purpose, Rollback, Security notes, Standard operations, Verification checklist (+1 more)
-
-### Community 170 - "{closure#208}"
-Cohesion: 0.24
-Nodes (4): {closure#193}(), {closure#208}(), Kiwi_Test_Plugin_Retention_Cleanup, Kiwi_Test_Retention_Cleanup_Dispatch_Service
 
 ### Community 171 - "Engagement_Test_Plugin"
 Cohesion: 0.24
@@ -896,9 +884,13 @@ Nodes (9): 1. Landing-page discovery and CTA, 2. MO keyword submission, 3. MO ca
 Cohesion: 0.22
 Nodes (8): Akzeptanzkriterien, Empfohlene Issue Projekt-custom-fields:, Erwartetes Verhalten, Hintergrund, Hinweise für Codex, Manuelle Tests, Nicht-Ziele, Ziel
 
-### Community 185 - "{closure#251}"
-Cohesion: 0.22
-Nodes (3): {closure#240}(), {closure#251}(), Kiwi_Test_One_Failure_Operational_Event_Repository
+### Community 182 - "wp_json_encode"
+Cohesion: 0.18
+Nodes (7): Kiwi_Lily_Client, Kiwi_Lily_Operator_Lookup_Provider, Kiwi_Lily_Response_Parser, {closure#280}(), {closure#281}(), {closure#283}(), wp_json_encode()
+
+### Community 185 - "Kiwi_Retention_Sqlite_Archive_Service"
+Cohesion: 0.29
+Nodes (3): Sms_Throughput_Test_Archive, {closure#210}(), Kiwi_Test_Retention_Sqlite_Archive_Failure_Service
 
 ### Community 187 - "Operator lookup (async)"
 Cohesion: 0.25
@@ -928,9 +920,9 @@ Nodes (5): Kiwi_Db_Connect_Warning_Context_Diagnostic::register(): temporary dia
 Cohesion: 0.29
 Nodes (8): KIWI_DEVICE_MODEL_BRAND_HARVEST_MIN_DAILY_SESSIONS: default 5, minimum 1, KIWI_LANDING_FUNNEL_SUMMARY_REFRESH_DAYS: default 7, configured minimum 0, KIWI_LANDING_FUNNEL_TKZONE_SUMMARY_PIDS: default PID allowlist 106, KIWI_LANDING_HANDOFF_UA_CLIENT_HINTS_ENABLED: legacy compatibility switch, KIWI_LANDING_UA_TRACKING_MODE: disabled/onclick/onload, default onload, KIWI_SMS_BODY_VARIANT_EXPERIMENT_COUNTRIES: country allowlist, default FR, KIWI_SMS_BODY_VARIANT_EXPERIMENT_ENABLED: default true, Landing telemetry, SMS-body variants and analytics refresh
 
-### Community 194 - "Accepted SMS code-reuse statistics limitation"
-Cohesion: 0.29
-Nodes (5): PR #190 code-reuse local reproduction, Specification #183 ID-13a, Wayfinder SMS-age production analysis #179, wp_kiwi_sales confirmed Sales, Bounded Sales and late-Sale proof modes
+### Community 194 - "tests retention-engagement-tests.php SMS harness"
+Cohesion: 0.20
+Nodes (7): PR #190 code-reuse local reproduction, Specification #183 ID-13a, Wayfinder SMS-age production analysis #179, wp_kiwi_sales confirmed Sales, Bounded Sales and late-Sale proof modes, Bounded SMS throughput and interruption modes, tests retention-engagement-tests.php SMS harness
 
 ### Community 195 - "Landing-session raw-context compaction"
 Cohesion: 0.43
@@ -976,9 +968,9 @@ Nodes (6): Frontend-auth exclusions: landing router, REST callbacks and WordPres
 Cohesion: 0.29
 Nodes (7): KIWI_PREMIUM_SMS_FRAUD_MO_ENGAGEMENT_MODE: observe/block, default observe, KIWI_PREMIUM_SMS_FRAUD_MO_MIN_SECONDS_AFTER_LOAD: default 1 second, KIWI_PREMIUM_SMS_FRAUD_MO_REQUIRE_CTA_CLICK: default true, KIWI_PREMIUM_SMS_FRAUD_MO_REQUIRE_PAGE_LOADED: default true, KIWI_PREMIUM_SMS_FRAUD_THRESHOLD_1H: default 3, KIWI_PREMIUM_SMS_FRAUD_THRESHOLD_24H: default 6, Premium SMS fraud monitoring
 
-### Community 214 - "{closure#255}"
-Cohesion: 0.29
-Nodes (4): Kiwi_Test_Archive_Lock_Probe, {closure#248}(), {closure#255}(), Kiwi_Test_Retention_Archive_Lock
+### Community 214 - "Source-neutral shared archive with source-owned retention policy"
+Cohesion: 0.33
+Nodes (5): Default disabled dry-run source order Sessions Handoffs Engagements SMS, landing_handoff_events defaults to 21 days without summary or Session reads, landing_page_sessions defaults to 14 days with Main and TK coverage, landing_session_engagements keeps 14 complete calendar days after updated_at, New retention source contract needs stable primary key mapping coverage and crash evidence
 
 ### Community 217 - "Erwartetes Verhalten"
 Cohesion: 0.29
@@ -1060,10 +1052,6 @@ Nodes (4): Adding a landing route, Deployment verification, Filesystem-only load
 Cohesion: 0.50
 Nodes (3): Documentation, Kiwi Backend (mVAS), Quick test
 
-### Community 251 - "{closure#19}"
-Cohesion: 0.50
-Nodes (3): {closure#19}(), Kiwi_Test_Incomplete_WP_CLI, kiwi_database_cli_has_required_api()
-
 ### Community 252 - "Local archive-copy read brake measurements"
 Cohesion: 0.67
 Nodes (4): Local archive-copy read brake measurements, Archive health read brake local evidence, Archive health read brake bundle, Linux native archive health read brake
@@ -1113,24 +1101,24 @@ Cohesion: 0.67
 Nodes (3): DIMOCO Asynchronous Payment Callback, DIMOCO Austria Click/TAN Subscription Flow, DIMOCO pay:smart Payment API
 
 ## Knowledge Gaps
-- **862 isolated node(s):** `Kiwi_Retention_Archive_Read_Indexes_Command_Namespace`, `Kiwi_WP_CLI_Command_Namespace`, `Kiwi_Handoff_Raw_Context_Compaction_Namespace`, `Additional features`, `Credentials and configuration` (+857 more)
-  These have ≤1 connection - possible missing edges or undocumented components. (Counts symbols only; 2106 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
-- **236 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
+- **862 isolated node(s):** `WP_REST_Server`, `Kiwi_Handoff_Raw_Context_Compaction_Namespace`, `Kiwi_WP_CLI_Command_Namespace`, `Kiwi_Retention_Archive_Read_Indexes_Command_Namespace`, `Kiwi_WP_CLI_Command_Namespace` (+857 more)
+  These have ≤1 connection - possible missing edges or undocumented components. (Counts symbols only; 2105 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
+- **232 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
 
 ## Suggested Questions
 _Questions this graph is uniquely positioned to answer:_
 
-- **Why does `kiwi_assert_same()` connect `kiwi_assert_same` to `run-tests.php`, `Kiwi_Test_Config`, `kiwi_assert_true`, `.__construct`, `Kiwi_Test_Sms_Migration_Wpdb`, `Kiwi_Test_Dimoco_Blacklister_Shortcode`, `Kiwi_Landing_Kpi_Rest_Routes`, `Kiwi_Test_Retention_Cleanup_Run_Repository`, `Kiwi_Test_Click_Attribution_Repository`, `Kiwi_Test_Premium_Sms_Fraud_Signal_Repository`, `Kiwi_Landing_Page_Router`, `database-deployment-tests.php`, `{closure#239}`, `Kiwi_Test_Landing_Session_Engagement_Repository`, `Kiwi_Test_Retention_Sqlite_Archive_Service`, `retention-sms-parity-engine.php`, `kiwi_test_attempt_service`, `{closure#208}`, `Kiwi_Db_Connect_Warning_Context_Diagnostic`, `{closure#251}`, `retention-archive-freshness-tests.php`, `WP_CLI`, `kiwi-retention-archive-health.php`, `Kiwi_Test_Landing_Session_Raw_Context_Compaction_Service`, `Kiwi_Test_Dimoco_Blacklist_Batch_Service`, `{closure#255}`, `Kiwi_Test_Operational_Event_Repository`, `sms-assignment-lookup-tests.php`, `retention-archive-result-tests.php`, `{closure#19}`, `landing-kpi-summary-retirement-tests.php`?**
-  _High betweenness centrality (0.148) - this node is a cross-community bridge._
+- **Why does `kiwi_assert_same()` connect `kiwi_assert_same` to `run-tests.php`, `Kiwi_Test_Config`, `.__construct`, `Kiwi_Test_Dimoco_Refunder_Shortcode`, `Kiwi_Test_Click_Attribution_Repository`, `kiwi_assert_true`, `{closure#278}`, `Kiwi_Landing_Page_Router`, `database-deployment-tests.php`, `Kiwi_Test_Landing_Page_Session_Repository`, `Kiwi_Test_Retention_Cleanup_Run_Repository`, `kiwi_test_attempt_service`, `Kiwi_Test_Wpdb_Sms_Body_Variant`, `Kiwi_Db_Connect_Warning_Context_Diagnostic`, `wp_json_encode`, `Kiwi_Retention_Sqlite_Archive_Service`, `retention-archive-freshness-tests.php`, `Kiwi_Plugin`, `Kiwi_Test_Landing_Session_Engagement_Repository`, `Kiwi_Test_Operational_Event_Repository`, `sms-assignment-lookup-tests.php`, `retention-archive-result-tests.php`, `Kiwi_Test_Wpdb_Retention_Coverage_Gate`, `landing-kpi-summary-retirement-tests.php`?**
+  _High betweenness centrality (0.193) - this node is a cross-community bridge._
 - **Are the 160 inferred relationships involving `kiwi_assert_same()` (e.g. with `{closure#10}()` and `{closure#11}()`) actually correct?**
   _`kiwi_assert_same()` has 160 INFERRED edges - model-reasoned connections that need verification._
-- **What connects `Kiwi_Retention_Archive_Read_Indexes_Command_Namespace`, `Kiwi_WP_CLI_Command_Namespace`, `Kiwi_Handoff_Raw_Context_Compaction_Namespace` to the rest of the system?**
+- **What connects `WP_REST_Server`, `Kiwi_Handoff_Raw_Context_Compaction_Namespace`, `Kiwi_WP_CLI_Command_Namespace` to the rest of the system?**
   _862 weakly-connected nodes found - possible documentation gaps or missing edges._
 - **Should `kiwi_assert_same` be split into smaller, more focused modules?**
-  _Cohesion score 0.04231366459627329 - nodes in this community are weakly interconnected._
-- **Why does `Kiwi_Config` connect `Kiwi_Config` to `kiwi_assert_same`, `run-tests.php`, `Kiwi_Test_Config`, `.__construct`, `Kiwi_Test_Dimoco_Blacklister_Shortcode`, `Kiwi_Device_Context_Normalizer`, `Kiwi_Dimoco_Blacklist_Batch_Service`, `Kiwi_Dimoco_Callback_Refund_Repository`, `Kiwi_Landing_Kpi_Rest_Routes`, `Kiwi_Landing_Page_Gallery_Service`, `.__construct`, `Kiwi_Click_Attribution_Repository`, `Kiwi_Operational_Event_Cleanup_Service`, `Kiwi_Routed_Operator_Lookup_Provider`, `Kiwi_Nth_Client`, `Kiwi_Plugin`, `Kiwi_Test_Lean_Archive_Config`, `Kiwi_Dimoco_Response_Parser`, `Kiwi_Landing_Funnel_Daily_Tkzone_Summary_Repository`, `Kiwi_Premium_Sms_Mo_Engagement_Evaluator_Service`, `Kiwi_Lily_Response_Parser`, `Kiwi_Test_Landing_Session_Raw_Context_Compaction_Service`, `Kiwi_Landing_Session_Raw_Context_Compaction_Service`, `Kiwi_Test_Dimoco_Blacklist_Batch_Service`, `Kiwi_Affiliate_Postback_Dispatcher`, `Kiwi_Nth_Premium_Sms_Normalizer`, `.__construct`, `Kiwi_Dimoco_Client`, `Kiwi_Premium_Sms_Landing_Engagement_Soft_Flag_Service`, `Kiwi_Msisdn_Normalizer`, `Kiwi_Premium_Sms_Fraud_Shortcode`?**
-  _High betweenness centrality (0.109) - this node is a cross-community bridge._
+  _Cohesion score 0.03930684699915469 - nodes in this community are weakly interconnected._
+- **Why does `Retention Runbook` connect `Retention Runbook` to `Archive-before-delete receipt safety contract`, `kiwi-retention-archive-health.php`, `Landing-session raw-context compaction`, `archive-health status`, `handoff-compaction apply`, `wp_kiwi_retention_cleanup_runs`, `Operational Events Runbook`?**
+  _High betweenness centrality (0.145) - this node is a cross-community bridge._
 - **Are the 62 inferred relationships involving `kiwi_assert_true()` (e.g. with `{closure#10}()` and `{closure#15}()`) actually correct?**
   _`kiwi_assert_true()` has 62 INFERRED edges - model-reasoned connections that need verification._
 - **Should `run-tests.php` be split into smaller, more focused modules?**
-  _Cohesion score 0.019425019425019424 - nodes in this community are weakly interconnected._
+  _Cohesion score 0.01741427970936168 - nodes in this community are weakly interconnected._

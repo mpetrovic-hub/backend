@@ -1,5 +1,7 @@
 # TODO
 
+
+
 ## 1. Config-Page für Runtime-/Tracking-Switches
 
 ### Ziel
@@ -234,6 +236,8 @@ Nach der generischen Grundlage und dem Retention-Testfall aus Issue `#94` weiter
 
 Für jede Anbindung vorab einen stabilen `correlation_key`, klare Fehler-/Recovery-Grenzen und bei potenziell hoher Ereignisrate eine Drosselungsstrategie festlegen. Es gelten die Lifecycle-Regeln `raised`, `repeated` und `resolved`; normale erfolgreiche Läufe erzeugen keine Events.
 
+
+
 ## 11: Gibt es noch alte, im Code verankerte "Einmal-Prozesse", die irgendeinen Umbau / Feature getriggert haben, aber jetzt nicht mehr benötigt werden?
 
 
@@ -284,7 +288,3 @@ Diese Folgearbeit ist bewusst nicht Bestandteil von Issue `#110`. Die Benachrich
 ## 14: Indizes neu bewerten und evtl. entfernen
 
 - `wp_kiwi_landing_handoff_events` -- `created_landing_session_event`: plausibler Kandidat für späteres Entfernen, aber nicht als Nebenwirkung von #73. Erst auf Staging mit Summary-Laufzeit und allen Handoff-Abfragen prüfen.
-
-
-
-##

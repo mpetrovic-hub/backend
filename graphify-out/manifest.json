@@ -534,10 +534,10 @@
     "semantic_hash": "6a39e0e585fd4e4d0a75387ef78b9631"
   },
   "tests/run-tests.php": {
-    "mtime": 1797853455.9501712,
-    "seen": 1797854104.0547009,
-    "ast_hash": "e2d82d7fef7b384c321726c06c374839",
-    "semantic_hash": "e2d82d7fef7b384c321726c06c374839"
+    "mtime": 1797875487.3959682,
+    "seen": 1797876270.7321382,
+    "ast_hash": "c00866167c4302d02f3eca9088381b8c",
+    "semantic_hash": ""
   },
   ".github/ISSUE_TEMPLATE/codex-quick-task.md": {
     "mtime": 1784827482.470439,
@@ -1674,10 +1674,10 @@
     "semantic_hash": "89f43c2e1967c3ea052225ed9ca3af96"
   },
   "landing-pages/FR/MyJoyplay/lp5-fr/integration.php": {
-    "mtime": 1797853455.9425514,
-    "seen": 1797854104.0546386,
-    "ast_hash": "e07e945f23c06318fa33ae48ba543450",
-    "semantic_hash": "e07e945f23c06318fa33ae48ba543450"
+    "mtime": 1797875486.9489863,
+    "seen": 1797876270.7320688,
+    "ast_hash": "671fc9de791e3c5ff2349c3288d6c123",
+    "semantic_hash": ""
   },
   "landing-pages/FR/MyJoyplay/lp6-fr-v2/integration.php": {
     "mtime": 1797853455.9435523,
